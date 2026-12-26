@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rust tools and libraries for the Trusted Platform Module (TPM) 2.0.">
+  <title>tpm2sh(1)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">TCG TPM</a>
+    <nav aria-label="Site">
+      <a href="index.html#tools">Tools</a>
+      <a href="index.html#libraries">Libraries</a>
+      <a href="https://github.com/puavo-org/tpm2-library">Source</a>
+      <a href="https://github.com/puavo-org/tpm2-library/releases">Releases</a>
+    </nav>
+  </header>
+  <main><article class="manual-page">
+  <h1>tpm2sh(1)</h1>
+  <table class="head">
+  <tr>
+    <td class="head-ltitle">TPM2SH(1)</td>
+    <td class="head-vol">User Commands</td>
+    <td class="head-rtitle">TPM2SH(1)</td>
+  </tr>
+</table>
+<div class="manual-text">
+<section class="Sh">
+<h1 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
+<p class="Pp">tpm2sh - manage TPM 2.0 objects and measurements or serve a
+    software TPM</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2sh</code></td>
+    <td>[<i>options</i>] <i>command</i> [<i>argument</i>...]</td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2sh</code></td>
+    <td><b>serve</b> <b>--state </b><i>directory</i> <b>(--socket
+      </b><i>path</i><b> [--startup-clear] | --vtpm-proxy | --pipe
+      </b><i>name</i><b>)</b> <b>[--ca-cert </b><i>file</i><b> --ca-key
+      </b><i>file</i><b>]</b> [<b>--daemon</b> [<b>--pid-file</b> <i>file</i>]]
+      <i>profile</i></td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2sh</code></td>
+    <td>[<i>command</i>] (<b>-h</b> | <b>--help</b> | <b>help</b>)</td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2sh</code></td>
+    <td>(<b>-V</b> | <b>--version</b>)</td>
+  </tr>
+</table>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
+<p class="Pp"><b>tpm2sh</b> manages TPM 2.0 keys, signs messages, seals data and
+    verifies attestations.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
+<p class="Pp">Global options precede the command.</p>
+<dl class="Bl-tag">
+  <dt id="d,"><a class="permalink" href="#d,"><b>-d, --device
+    </b><i>device</i></a></dt>
+  <dd>On Unix, open this TPM character device instead of the path in
+      <b>TPM2SH_DEVICE</b>. Linux defaults to <i>/dev/tpmrm0</i>. On other Unix
+      systems, set the option or the environment variable.</dd>
+  <dt id="pipe"><a class="permalink" href="#pipe"><b>--pipe
+    </b><i>name</i></a></dt>
+  <dd>On Windows, connect to the local software TPM pipe instead of opening a
+      TPM 2.0 context through TPM Base Services (TBS). Windows policy can
+      restrict which commands TBS submits. Give the server's pipe name without a
+      path prefix.</dd>
+  <dt id="vtpm"><a class="permalink" href="#vtpm"><b>--vtpm
+    </b><i>directory</i></a></dt>
+  <dd>Save contexts and assign virtual handles to transient objects. Reuse the
+      same directory across invocations: the resource manager releases transient
+      objects when the device closes. A TPM reset can invalidate saved contexts.
+      Keep the TPMKey file and the information needed to restore its
+    parent.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>The command creates the directory if needed. Use a private, writable
+      directory on a filesystem that supports advisory file locking. A command
+      fails immediately if another instance is using the cache. Do not remove or
+      replace the <b>.lock</b> file while the cache may be in use.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="A,"><a class="permalink" href="#A,"><b>-A, --auth
+    </b><i>auth</i></a></dt>
+  <dd>Authorize an existing handle. Specify <i>handle</i><b>:</b><i>hex</i> for
+      password authorization or <i>handle</i><b>:hmac:</b><i>hex</i> for an
+      unsalted SHA-256 HMAC session. Both forms take the authorization value in
+      hexadecimal. The HMAC form requires a nonzero value.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Repeat the option for each handle, for example <b>-A owner:abcd -A
+      80000000:hmac:1234</b>. The last entry for a handle takes precedence. An
+      explicit entry selects that authorization method in preference to a cached
+      policy for the handle.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
+    help</b></a></dt>
+  <dd>Print usage information and exit. Put the help argument before or after a
+      command to show help for that command.</dd>
+  <dt id="V"><a class="permalink" href="#V"><b>-V</b>,<b> --version</b></a></dt>
+  <dd>Print the version and exit.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="COMMANDS"><a class="permalink" href="#COMMANDS">COMMANDS</a></h1>
+<p class="Pp">Write handles as eight hexadecimal digits. The <b>seal</b> and
+    <b>load</b> commands also accept a hierarchy as the parent: <b>owner</b>
+    (40000001), <b>endorsement</b> (4000000b), or <b>platform</b> (4000000c).
+    For a hierarchy parent, <b>tpm2sh</b> creates the TCG H-2 ECC NIST P-256
+    storage primary in the selected hierarchy. Use the same parent to seal and
+    load an object.</p>
+<section class="Ss">
+<h2 class="Ss" id="Inspection"><a class="permalink" href="#Inspection">Inspection</a></h2>
+<dl class="Bl-tag">
+  <dt id="algorithm"><a class="permalink" href="#algorithm"><b>algorithm</b></a></dt>
+  <dd>List the algorithms supported by the TPM.</dd>
+  <dt id="read"><a class="permalink" href="#read"><b>read [<b>--no-cache</b> |
+    <i>handle</i>]</b></a></dt>
+  <dd>Read memory and non-volatile storage. Without a handle, list objects,
+      sessions, and NV indices. Listing NV indices reads only their public
+      metadata, not their contents. With an object handle, show its properties.
+      With an NV index, print its contents in hexadecimal or, for an X.509
+      certificate, in PEM format. When listing transient objects,
+      <b>--no-cache</b> selects physical handles.</dd>
+  <dt id="read~2"><a class="permalink" href="#read~2"><b>read --public
+    [<b>--der</b>] [<b>-O</b><i> file</i>] <i>handle</i></b></a></dt>
+  <dd>Export a transient or persistent RSA or ECC public key as
+      SubjectPublicKeyInfo. Use PEM by default or <b>--der</b> for binary
+    DER.</dd>
+  <dt id="read~3"><a class="permalink" href="#read~3"><b>read --pcrs
+    <i>selection</i> [<b>-O</b><i> file</i>]</b></a></dt>
+  <dd>Write unsigned PCR values to standard output or a new file in the same
+      format as <b>quote --pcr-values</b>. Use the PCR selection syntax of
+      <b>quote</b>. A change in the PCR update counter between reads aborts the
+      command.</dd>
+  <dt id="return"><a class="permalink" href="#return"><b>return-code
+    </b><i>code</i></a></dt>
+  <dd>Decode a TPM return code without opening a TPM. Use decimal or prefix
+      hexadecimal with <b>0x</b>. For example, <b>tpm2sh return-code 0x101</b>
+      prints <b>TPM_RC_FAILURE</b>.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Credential_activation"><a class="permalink" href="#Credential_activation">Credential
+  activation</a></h2>
+<dl class="Bl-tag">
+  <dt id="challenge"><a class="permalink" href="#challenge"><b>challenge
+    <i>enrollment</i><b> --state </b><i>file</i></b></a></dt>
+  <dd>[<b>--ca</b> <i>directory</i>] [<b>--offline</b>] [<b>-O</b> <i>file</i>]
+    <br/>
+    On the verifier, check the endorsement key (EK) certificate in the request
+      from <b>create --enrollment</b> and issue an activation challenge without
+      opening a TPM.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Select the CA directory with <b>--ca</b> or <b>TPM2SH_CA</b>. Install
+      independently trusted manufacturer roots in <i>roots/</i>, untrusted
+      intermediate certificates in <i>issuers/</i> and certificate revocation
+      lists (CRLs) in <i>crls/</i>. Only <i>roots/</i> is required and
+      establishes trust. Use a PEM bundle or one DER object per file (1 MiB for
+      certificates, 16 MiB for CRLs). OpenSSL builds use strict chain
+      verification at authentication level 2.</dd>
+  <dt></dt>
+  <dd>Fetch missing issuers from authority information access URLs. Require a
+      current signed CRL or OCSP response for the EK and each intermediate. If
+      no local CRL applies, try OCSP before CRL distribution points. An OCSP
+      response without nextUpdate expires after 24 hours. Reject revoked
+      certificates and missing or invalid evidence.</dd>
+  <dt></dt>
+  <dd>Requests use HTTP or HTTPS on standard ports without redirects or proxies.
+      The limit is 12 requests per challenge and 8 seconds per request.
+      Downloads are used for one challenge and are not cached on disk.
+      <b>--offline</b> restricts verification to files in the configured CA
+      directory.</dd>
+  <dt></dt>
+  <dd>The EK must be an X.509 v3 end entity with critical basic constraints,
+      authority key identifier and critical key usage for decryption only: key
+      encipherment for RSA-2048 (exponent 65537) or key agreement for NIST
+      P-256. The subject alternative name must identify the TPM manufacturer,
+      model and firmware version in one directory name. If present, extended key
+      usage must include the TCG EK certificate purpose (2.23.133.8.1), and
+      subject directory attributes must specify TPM family 2.0.</dd>
+  <dt></dt>
+  <dd>Save the expected 32-byte response and attestation key (AK) public area in
+      a new private state file for each challenge. Keep this file on the
+      verifier. Send only the encrypted challenge to the client. It is bound to
+      the AK Name and uses the tpm2-tools version 1 credential format.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="activate"><a class="permalink" href="#activate"><b>activate
+    <i>attestation-key</i></b></a></dt>
+  <dd>[<b>-I</b> <i>file</i>] [<b>-O</b> <i>file</i>]
+    <br/>
+    On the client, read the binary challenge from standard input or <b>-I</b>.
+      Authorize the AK with its password, HMAC or cached policy. The parent of
+      the AK in the vTPM cache must be a TCG low-range EK. For the EK, the
+      command runs PolicySecret with the endorsement hierarchy. Supply any
+      hierarchy authorization with <b>-A</b> for handle 4000000b. Write the
+      recovered secret as raw bytes. With <b>-O</b>, create a private file.</dd>
+  <dt id="enroll"><a class="permalink" href="#enroll"><b>enroll <i>state</i><b>
+    -O </b><i>file</i></b></a></dt>
+  <dd>[<b>-I</b> <i>response</i>]
+    <br/>
+    Without opening a TPM, read the raw activation response from standard input
+      or <b>-I</b> and check it against the pending state written by
+      <b>challenge --state</b>. A mismatch leaves the state intact. On a match,
+      consume the pending state before publishing the trusted AK record in a new
+      file specified by <b>-O</b>. Keep both files in a verifier-controlled
+      directory. Never accept a key record from the client. If the state was
+      consumed without producing a record, issue a new challenge.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Attestation_quotes"><a class="permalink" href="#Attestation_quotes">Attestation
+  quotes</a></h2>
+<dl class="Bl-tag">
+  <dt id="quote"><a class="permalink" href="#quote"><b>quote
+    <i>attestation-key</i> <b>--nonce </b><i>hex</i> <b>--pcrs
+    </b><i>selection</i></b></a></dt>
+  <dd>[<b>--pcr-values</b> <i>file</i>] [<b>-O</b> <i>file</i>]
+    <br/>
+    Sign a verifier nonce and a PCR digest with a restricted attestation key.
+      The nonce must contain 16 to 64 bytes encoded in hexadecimal. Select PCRs
+      0 through 23 from SHA-256, SHA-384 or SHA-512 banks, for example
+      <b>sha256:0,7+sha384:2</b>. Each bank and each index within a bank may
+      appear only once.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Write the TPM2B_ATTEST and TPMT_SIGNATURE response parameters of
+      TPM2_Quote. <b>--pcr-values</b> writes the quoted PCRs to a new text file
+      in selection order. Each line holds one PCR as <i>bank</i>:<i>index</i>, a
+      space and the digest in hexadecimal, for example <b>sha256:7</b> followed
+      by 64 hexadecimal digits.</dd>
+  <dt></dt>
+  <dd><b>quote</b> checks the signature and PCR digest before writing output,
+      even when <b>--pcr-values</b> is omitted. A change in the PCR update
+      counter between reads aborts the command.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="verify"><a class="permalink" href="#verify"><b>verify
+    <i>enrolled-key</i> <b>--nonce </b><i>hex</i> <b>--baseline
+    </b><i>file</i></b></a></dt>
+  <dd>[<b>--event-log</b> <i>file</i>] [<b>-I</b> <i>file</i>]
+    <br/>
+    Without opening a TPM, check the quote signature with the trusted AK record
+      from <b>enroll</b>, then check the quote type, nonce and PCR digest.
+      <b>--baseline</b> must list exactly the quoted PCRs in <b>read --pcrs</b>
+      format, in any order. Do not use the client's current readings as the
+      baseline. Success produces no output.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd><b>--event-log</b> replays a binary PC Client Spec ID Event03 log against
+      the baseline PCRs (0 through 15, SHA-256, SHA-384 or SHA-512). The log
+      must include every extension of those PCRs up to the quote. Limits: 16
+      MiB, 65,536 events and eight declared algorithms.</dd>
+  <dt></dt>
+  <dd>Replay checks the digest sequence of each baseline PCR independently. It
+      also hashes the logged data for separators, actions, S-CRTM versions, EFI
+      actions, EFI driver configuration variables and EFI GPT events. Other
+      event data and event types are not authenticated by the quote.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Keys_and_sealed_data"><a class="permalink" href="#Keys_and_sealed_data">Keys
+  and sealed data</a></h2>
+<dl class="Bl-tag">
+  <dt id="create"><a class="permalink" href="#create"><b>create-primary
+    [<b>-H</b><i> hierarchy</i>] [<b>--ek</b>] <i>algorithm</i></b></a></dt>
+  <dd>Create a primary key and print its handle. The argument to <b>-H</b> or
+      <b>--hierarchy</b> is <b>owner</b> (the default), <b>endorsement</b>,
+      <b>platform</b>, or <b>null</b>.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd><b>--ek</b> selects the endorsement hierarchy and a TCG low-range EK
+      template: <b>rsa-2048:sha256</b> (NV index 01c00002) or
+      <b>ecc-nist-p256:sha256</b> (NV index 01c0000a). The template uses
+      AES-128-CFB and PolicySecret for the endorsement hierarchy. Do not specify
+      <b>--password</b>, <b>--policy</b>, <b>--lock</b> or a different
+      hierarchy. Supply any endorsement hierarchy authorization with <b>-A</b>
+      for handle 4000000b.</dd>
+  <dt></dt>
+  <dd>The command returns a handle only if the generated EK matches the template
+      and the public key in the NV certificate. This local comparison does not
+      authenticate the certificate. Use <b>challenge</b> on the verifier with
+      independently trusted roots.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="create~2"><a class="permalink" href="#create~2"><b>create [<b>--ak</b>
+    | <b>--enrollment </b><i>file</i>] <i>parent algorithm</i></b></a></dt>
+  <dd>Create a child object under <i>parent</i> and write a PEM-encoded TPMKey
+      file. With <b>--ak</b>, create a restricted signing key for attestation.
+      Use RSA-2048, RSA-3072 or RSA-4096 with RSASSA or RSA-PSS, or NIST P-256,
+      P-384 or P-521 with ECDSA. Select SHA-256, SHA-384 or SHA-512 for the Name
+      and signature hash. The key is fixed to this TPM and parent and cannot be
+      used with <b>sign</b>.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd><b>--enrollment</b> implies <b>--ak</b> and writes a new request file for
+      <b>challenge</b>: a TSS2 PUBLIC KEY PEM block containing the AK
+      TPM2B_PUBLIC, followed by a CERTIFICATE block containing the EK
+      certificate. <i>parent</i> must be a TCG low-range EK whose public key
+      matches the certificate at NV index 01c00002 (RSA) or 01c0000a (ECC). The
+      command checks this before it creates the key. With <b>-O</b>, the request
+      and key must use separate new files. If writing the key fails, the request
+      file may remain.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="import"><a class="permalink" href="#import"><b>import
+    [<b>--loadable</b>] [<b>--subkey </b><i>fingerprint</i>] <i>parent</i>
+    [<i>algorithm</i>]</b></a></dt>
+  <dd>Wrap a private key under <i>parent</i> and write an importable PEM TPMKey
+      file. With <b>--loadable</b>, import the key immediately and write a
+      loadable TPMKey file instead.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>For PEM input, the default template uses the first supported RSA or EC
+      private key's type and size, the parent's Name algorithm, and the
+      unrestricted scheme <b>:null</b>.</dd>
+  <dt></dt>
+  <dd>With the opt-in Cargo feature <b>openpgp</b> (OpenSSL builds only),
+      <b>import</b> also accepts OpenPGP secret-key backups as a single
+      private-key armor block or in binary form (omit <b>--armor</b> when
+      exporting with GnuPG). Give the full 40-digit hexadecimal fingerprint of a
+      v4 signing subkey with <b>--subkey</b>. The backup must contain one
+      certificate with a live, nonrevoked primary and selected subkey. The
+      selected subkey must have a valid signing binding, including a back
+      signature, and its private material must be present. A dummy primary is
+      accepted, but a stub for the selected subkey is not.</dd>
+  <dt></dt>
+  <dd>Supported subkeys are NIST P-256 and RSA-2048, RSA-3072 or RSA-4096 with
+      exponent 65537. The TPM template is unrestricted and sign-only, with
+      SHA-256 and ECDSA or RSASSA. An explicit <i>algorithm</i> must match this
+      template.</dd>
+  <dt></dt>
+  <dd>A protected backup prompts for its passphrase on the controlling terminal,
+      not standard input. To set separate authorization for the TPM key, use
+      <b>--prompt-password</b>, which prompts without echo for 1 to 32 bytes.
+      The hexadecimal <b>--password</b> option is not accepted for OpenPGP
+      input.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="seal"><a class="permalink" href="#seal"><b>seal [<b>--data</b><i>
+    hex</i>] <i>parent hash</i></b></a></dt>
+  <dd>Seal the input under <i>parent</i> and write a PEM-encoded TPMKey file.
+      <i>hash</i> selects the object's Name algorithm, for example
+      <b>sha256</b>.</dd>
+  <dt id="seal~2"><a class="permalink" href="#seal~2"><b>seal <i>parent
+    hash</i><b> --approve </b><i>file</i><b> --policy </b><i>branch</i>
+    ...</b></a></dt>
+  <dd>Append signed branches to an existing sealed TPMKey file without opening a
+      TPM. Supply the original parent, object hash, signing key, and signer Name
+      hash. Use an explicit composite digest for each PCR assertion. This form
+      assumes 24 PCRs per bank and preserves the sealed data, object attributes,
+      and common policy.</dd>
+  <dt id="load"><a class="permalink" href="#load"><b>load
+    </b><i>parent</i></a></dt>
+  <dd>Read a PEM or DER TPMKey file, load the object under <i>parent</i>, and
+      print its handle. For an importable key, perform the import first. Use
+      <b>--vtpm</b> to retain the embedded policy for replay in a later
+      invocation.</dd>
+  <dt id="load~2"><a class="permalink" href="#load~2"><b>load <i>parent</i><b>
+    --kernel </b><i>name</i> [<b>--password</b><i> value</i>]</b></a></dt>
+  <dd>On Linux, add sealed data to the caller's user keyring as a trusted key
+      named <i>name</i>. Print the key serial number. The parent must be a
+      persistent handle or a hierarchy. See <b>KERNEL TRUSTED KEYS</b>.</dd>
+  <dt id="sign"><a class="permalink" href="#sign"><b>sign <i>key</i>
+    [<b>--scheme</b><i> hash:scheme</i>] [<b>-I</b><i> file</i> |
+    <b>--digest</b><i> hex</i>] [<b>-O</b><i> file</i>]</b></a></dt>
+  <dd>Sign a digest in the TPM using an unrestricted RSA or ECC signing key. For
+      a fixed scheme, the key specifies both the hash and the signature
+      algorithm; omit <b>--scheme</b>. For a <b>:null</b> key, specify the hash
+      and algorithm explicitly, for example <b>sha256:rsassa</b> or
+      <b>sha256:rsapss</b> for RSA, or <b>sha256:ecdsa</b> for ECC.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Hash the message from standard input or <b>-I</b> verbatim, including any
+      final newline. With <b>--digest</b>, sign the hexadecimal digest directly.
+      Its length must match the signing hash. Write raw bytes for RSA or a DER
+      sequence of two integers for ECDSA.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="unseal"><a class="permalink" href="#unseal"><b>unseal
+    </b><i>handle</i></a></dt>
+  <dd>Print the unsealed data as hexadecimal digits followed by a newline. With
+      <b>-O</b>, write the original bytes to a new file. On Unix, the creation
+      mode is 0600. On Windows, the file has an owner-only access control list
+      (ACL).</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Object_management"><a class="permalink" href="#Object_management">Object
+  management</a></h2>
+<dl class="Bl-tag">
+  <dt id="evict"><a class="permalink" href="#evict"><b>evict </b><i>transient
+    persistent</i></a></dt>
+  <dd>Save a persistent copy of the transient object at the specified handle.
+      With a cache, retire the transient record and keep its descendants.</dd>
+  <dt id="delete"><a class="permalink" href="#delete"><b>delete
+    </b><i>pattern</i></a></dt>
+  <dd>Flush matching sessions and transient objects, evict matching persistent
+      objects, and remove matching cache entries and their transient
+      descendants. Persistent descendants must be matched separately. If a
+      requested persistent eviction cannot be verified, leave the cache intact.
+      Report each deleted handle once. A question mark matches one hexadecimal
+      digit. A single asterisk matches the remaining digits needed to fill a
+      handle. Quote patterns to prevent shell expansion.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Measurements"><a class="permalink" href="#Measurements">Measurements</a></h2>
+<dl class="Bl-tag">
+  <dt id="extend"><a class="permalink" href="#extend"><b>extend
+    [<b>--data</b><i> hex</i>] <i>bank</i><b>:</b><i>index</i></b></a></dt>
+  <dd>Extend one platform configuration register (PCR) in the selected bank with
+      a precomputed digest. For example, <b>sha256:11</b> requires 32 bytes and
+      leaves the other banks unchanged. For authorization, specify the PCR
+      handle with <b>-A</b>; PCR 11 has handle <b>0000000b</b>.</dd>
+  <dt id="extend~2"><a class="permalink" href="#extend~2"><b>extend
+    [<b>--data</b><i> hex</i>] <i>nvindex</i></b></a></dt>
+  <dd>Extend an existing NV extend index in one operation. The TPM hashes the
+      old value followed by the input using the index's Name algorithm. Among
+      permitted write handles, prefer one with supplied authorization. The
+      search order is index, owner, then platform.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Both forms of <b>extend</b> read binary input verbatim and produce no
+      output on success.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="pcr"><a class="permalink" href="#pcr"><b>pcr-event [<b>--data</b><i>
+    hex</i>] <i>index</i></b></a></dt>
+  <dd>Hash the input event in each active bank, extend PCR <i>index</i>, and
+      print the event digests. Specify an index from 0 to 31 in decimal or in
+      hexadecimal prefixed with <b>0x</b>.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Other_commands"><a class="permalink" href="#Other_commands">Other
+  commands</a></h2>
+<dl class="Bl-tag">
+  <dt id="random"><a class="permalink" href="#random"><b>random
+    [<b>--bind</b><i> hierarchy</i>] <i>count</i></b></a></dt>
+  <dd>Read 1 to 65535 bytes from the TPM and print them in hexadecimal. With
+      <b>-O</b>, write binary data to a new file. On Linux the mode is 0600,
+      subject to the umask. On Windows the file has an owner-only ACL. For
+      example, in PowerShell from the extracted directory, run:
+    <pre>.\tpm2sh.exe random 32 -O seed.bin
+    </pre>
+  </dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>By default, the TPM returns the bytes in cleartext. <b>--bind</b> binds an
+      HMAC session to <b>owner</b>, <b>endorsement</b>, or <b>platform</b>.
+      Supply the hierarchy's existing nonzero authorization value in HMAC form
+      with <b>-A</b> or <b>TPM2SH_AUTH</b>. Use a strong random value for
+      binding. The command verifies each response before decrypting the random
+      bytes with AES-128-CFB. A binding failure terminates the command.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="reset"><a class="permalink" href="#reset"><b>reset-lock</b></a></dt>
+  <dd>Reset the dictionary attack lockout counter.</dd>
+  <dt id="selftest"><a class="permalink" href="#selftest"><b>selftest
+    [<b>--seed</b><i> n</i>] [<b>--cases</b><i> n</i>] [<b>--steps</b><i>
+    n</i>]</b></a></dt>
+  <dd>Run shell tests on an isolated software TPM without using the host TPM or
+      kernel keyring. Available only on Linux with the <b>selftest</b> Cargo
+      feature. <b>--cases</b> sets the number of cases (default: 8).
+      <b>--steps</b> sets the number of steps per case (default: 16). Both
+      counts must be positive. To replay a run, pass its seed in decimal or
+      <b>0x</b>-prefixed hexadecimal to <b>--seed</b>. The seed is random if
+      omitted. Rejects the global options <b>--device</b>, <b>--vtpm</b>, and
+      <b>--auth</b>.</dd>
+  <dt id="serve"><a class="permalink" href="#serve"><b>serve</b></a></dt>
+  <dd>Run the software TPM on Linux, macOS, or Windows without opening a host
+      TPM. Choose one endpoint supported by the host; see <b>SYNOPSIS</b>.
+      Rejects the global options <b>--vtpm</b>, <b>--auth</b>, and the
+      platform's device selector: <b>--device</b> on Linux and macOS or
+      <b>--pipe</b> on Windows.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Read a KDL profile of up to 16 KiB, such as
+      <i>packages/tpm2sh/examples/finineon/profile.kdl</i>. The profile requires
+      three blocks named after TPM2_GetCapability categories: <b>properties</b>
+      (TPM_CAP_TPM_PROPERTIES), <b>algorithms</b> (TPM_CAP_ALGS) and
+      <b>commands</b> (TPM_CAP_COMMANDS). The parser rejects unknown or
+      duplicate nodes, named arguments, type annotations and unsupported
+      features. It reports the line and column when it can locate the
+    error.</dd>
+  <dt></dt>
+  <dd>The <b>properties</b> block holds <b>manufacturer</b>
+      (TPM_PT_MANUFACTURER, four printable ASCII bytes), <b>vendor-string</b>
+      (TPM_PT_VENDOR_STRING_1 to 4, 1 to 16 printable ASCII bytes),
+      <b>firmware-version</b> (TPM_PT_FIRMWARE_VERSION_1 and 2, two unsigned
+      32-bit words), <b>specification </b><i>level revision year day</i> and
+      <b>platform-specification </b><i>family level revision year
+      day</i><b>.</b> These nodes set library (TPM_PT_LEVEL, TPM_PT_REVISION,
+      TPM_PT_YEAR and TPM_PT_DAY_OF_YEAR) and platform (TPM_PT_PS_*) metadata,
+      respectively. All fields are unsigned 32-bit integers. Use the wire
+      encoding for revisions (for example, 159 for library revision 1.59).
+      Number days from 1 through 365 or 366, depending on the year. Use year 0
+      and day 0 only for an unspecified platform date.</dd>
+  <dt></dt>
+  <dd>Use case-sensitive TCG names. Omit the TPM_ALG_ prefix in the
+      <b>algorithms</b> block and the TPM_CC_ prefix in the <b>commands</b>
+      block. Entries in both blocks take no arguments.</dd>
+  <dt></dt>
+  <dd>The software TPM always enables HMAC, KEYEDHASH, AES with 128-bit keys,
+      CFB and SHA256. It also enables Startup, Shutdown, SelfTest,
+      GetCapability, GetRandom, PCR_Read and PCR_Extend. Listing any of these
+      algorithms or commands is an error.</dd>
+  <dt></dt>
+  <dd>Optional hashes are SHA1, SHA384 and SHA512.</dd>
+  <dt></dt>
+  <dd>The optional <b>pcrs</b> block (TPM_CAP_PCRS) lists the allocated banks.
+      Use one enabled hash name per node, without the TPM_ALG_ prefix or
+      arguments. Each bank has 24 PCRs. Omit the block to allocate only
+    SHA256.</dd>
+  <dt></dt>
+  <dd>Enable RSA with RSASSA and RSAPSS, ECC with ECDSA and ECDH, or both. RSA
+      uses 2048-bit keys and ECC uses the NIST P-256 curve.</dd>
+  <dt></dt>
+  <dd>List command dependencies explicitly. For example, Quote requires Load,
+      Load requires Create, and Create requires CreatePrimary. Enable NV_Read
+      and NV_ReadPublic together.</dd>
+  <dt></dt>
+  <dd>To provision a new state, pass a PEM manufacturer CA certificate with
+      <b>--ca-cert</b> and its unencrypted PEM signing key with <b>--ca-key</b>.
+      The profile must enable CreatePrimary, PolicySecret and NV_Read. The
+      server issues one low-range EK certificate per enabled key family. The
+      certificate records the manufacturer ID, vendor string as the TPM model
+      and both firmware words as the TPM version. The server discards the CA key
+      before opening the endpoint. Omit both options on subsequent starts.</dd>
+  <dt></dt>
+  <dd>Read the DER certificates from NV indices 01c00002 (RSA) and 01c0000a
+      (ECC) using the index or owner handle with an empty password. The indices
+      are write-locked. Without provisioning, the indices are absent.</dd>
+  <dt></dt>
+  <dd>The server creates and locks the state directory. Use a private path with
+      no permissions or ACLs that let other users modify it or read its
+      contents. On Windows, let the server create the directory on a drive with
+      persistent ACLs, such as NTFS. The server updates <i>tpm.state</i>
+      atomically and rejects corrupt state at startup. Protect the file and
+      backups: they contain unencrypted hierarchy keys. Use a new directory when
+      changing the profile or state format. Whitespace, comments and node order
+      do not affect profile identity.</dd>
+  <dt></dt>
+  <dd>For a QEMU endpoint on Linux or macOS, use <b>-s</b> or <b>--socket</b>
+      with an unused Unix socket path in a private directory. On macOS, the
+      socket's parent directory must belong to the current user and have no
+      group or other permission bits. Do not grant access through ACLs. The
+      owner-only socket accepts one QEMU connection and is then unlinked. The
+      server exits on disconnect or shutdown. Use <b>--startup-clear</b> only if
+      guest firmware skips TPM startup. This issues Startup(CLEAR) at locality 0
+      on cold boot and leaves Startup(STATE) to the guest after
+    Shutdown(STATE).</dd>
+  <dt></dt>
+  <dd><b>--vtpm-proxy</b> requires the Linux tpm_vtpm_proxy driver, access to
+      <b>/dev/vtpmx</b> and CAP_SYS_ADMIN. The server prints the assigned
+      /dev/tpmN path to standard output. Registration is asynchronous. Wait for
+      /dev/tpmrmN to appear before use. The kernel starts the TPM. Stopping the
+      server removes both device nodes.</dd>
+  <dt></dt>
+  <dd>On Windows, <b>--pipe </b><i>name</i> creates a local named pipe. Give the
+      name without a path prefix. Only the server owner can connect. The TPM
+      starts with the server, which accepts successive clients until stopped.
+      The pipe is not a QEMU backend and does not register with TBS.</dd>
+  <dt></dt>
+  <dd>On Linux, with <b>--daemon</b>, the server opens its state and starts
+      listening on the socket or creates the device before it detaches from the
+      terminal. The detached server runs in a new session with <i>/</i> as its
+      working directory and standard streams on <i>/dev/null</i>. It logs to
+      syslog with the daemon facility as <b>tpm2sh</b>. The command exits with
+      status 0 once the server is ready, so QEMU can start immediately, and
+      reports setup failures on standard error. <b>--pid-file</b> writes the
+      server PID before the command exits and removes the file when the server
+      stops. SIGINT, SIGTERM and SIGHUP stop the server after the command in
+      progress.</dd>
+  <dt></dt>
+  <dd>PCR_Event extends every allocated bank; PCR_Extend targets the banks named
+      in the command. PCR_Reset accepts PCRs 16 and 23 at localities 0 to 3,
+      PCRs 17 to 19 at locality 4 and PCRs 20 to 22 at localities 2 to 4.
+      CreatePrimary supports ECC P-256 and RSA-2048 storage templates with
+      AES-128-CFB. With PolicySecret enabled, CreatePrimary also accepts TCG
+      low-range RSA-2048 and ECC P-256 EK templates in the endorsement
+      hierarchy. PolicySecret accepts the endorsement hierarchy, zero expiration
+      and an empty cpHash. ActivateCredential requires separate authorizations
+      for the AK and EK. An AK with ADMIN_WITH_POLICY requires a policy bound to
+      ActivateCredential. Storage primaries and sealed objects support SHA-1,
+      SHA-256, SHA-384 and SHA-512 Names. Quote supports ECDSA on P-256 and
+      RSASSA or RSA-PSS on RSA-2048. The signing hash must match the key's
+      SHA-256, SHA-384 or SHA-512 Name algorithm. LoadExternal accepts public
+      P-256 and RSA-2048 signing keys under the owner hierarchy. PolicyAuthorize
+      retains PolicyCommandCode restrictions. A PCR update invalidates an
+      outstanding PCR assertion.</dd>
+  <dt></dt>
+  <dd>The software TPM supports three unbound HMAC, policy or trial sessions
+      using SHA-512, SHA-384, SHA-256 or legacy SHA-1. Guests can salt sessions
+      with an ECC P-256 storage primary and use AES-128-CFB to protect the
+      sensitive input to Create and the output of Unseal, NV_Read and GetRandom.
+      An additional HMAC session can protect the response to a policy-based
+      Unseal. Trial sessions compute policy digests and cannot authorize
+      commands. PCRs, hierarchies and storage primaries have empty authorization
+      values. ContextSave and ContextLoad support transient primaries, sealed
+      objects, attestation keys and external signing keys. Encrypted,
+      authenticated contexts survive state resume but not Startup(CLEAR) or a
+      new server process. Session contexts, binding, RSA salting and dictionary
+      attack protection are not supported. The software TPM offers three
+      transient and seven persistent slots. Reuse the same directory to retain
+      persistent handles and the owner, endorsement and platform keys across
+      server restarts. Sealed blobs and attestation keys remain usable with the
+      same parent. The null hierarchy, transient handles, sessions and PCRs are
+      volatile. Migration is not supported.</dd>
+</dl>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="COMMAND_OPTIONS"><a class="permalink" href="#COMMAND_OPTIONS">COMMAND
+  OPTIONS</a></h1>
+<p class="Pp">Place these options after the command.</p>
+<dl class="Bl-tag">
+  <dt id="I,"><a class="permalink" href="#I,"><b>-I, --input
+    </b><i>file</i></a></dt>
+  <dd>Read input for <b>activate</b>, <b>enroll</b>, <b>extend</b>,
+      <b>import</b>, <b>load</b>, <b>pcr-event</b>, <b>seal</b>, <b>sign</b>, or
+      <b>verify</b> from <i>file</i>. The default is standard input. For valid
+      UTF-8 on standard input, <b>import</b>, <b>load</b>, <b>pcr-event</b>, and
+      <b>seal</b> strip leading and trailing whitespace. Binary OpenPGP input to
+      <b>import</b> is not trimmed. For other inputs, use a file to preserve
+      every byte. The input limits are 256 bytes for <b>seal</b>, 1024 bytes for
+      <b>pcr-event</b>, and 64 KiB per private key, signing key or TPMKey file.
+      The same 64 KiB limit applies to TPMKey output. For commands that trim
+      standard input, the shell accepts up to two extra bytes before trimming to
+      allow a final CRLF.</dd>
+  <dt id="data"><a class="permalink" href="#data"><b>--data
+    </b><i>hex</i></a></dt>
+  <dd>Supply hexadecimal input to <b>extend</b>, <b>pcr-event</b>, or
+      <b>seal</b>. Choose one input source: <b>--data</b>, <b>-I</b>, or
+      standard input.</dd>
+  <dt id="O,"><a class="permalink" href="#O,"><b>-O, --output
+    </b><i>file</i></a></dt>
+  <dd>Write to a file instead of standard output. <b>enroll</b> requires this
+      option. <b>create</b>, <b>import</b>, <b>seal</b>, and <b>read
+      --public</b> can replace regular files atomically but reject symbolic
+      links. All other commands, and <b>create --enrollment</b>, require a new
+      file when given <b>-O</b>.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>Binary output cannot go to a terminal. Use <b>-O</b> or redirect standard
+      output for <b>activate</b>, <b>challenge</b>, <b>quote</b>, <b>read
+      --public --der</b>, and <b>sign</b>.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt id="description"><a class="permalink" href="#description"><b>--description
+    </b><i>text</i></a></dt>
+  <dd>Store a description in the TPMKey file written by <b>create</b>,
+      <b>import</b>, or <b>seal</b>.</dd>
+  <dt id="prompt"><a class="permalink" href="#prompt"><b>--prompt-password</b></a></dt>
+  <dd>Prompt separately for a new TPM key authorization; see <b>import</b>.</dd>
+</dl>
+<section class="Ss">
+<h2 class="Ss" id="Object_creation"><a class="permalink" href="#Object_creation">Object
+  creation</a></h2>
+<p class="Pp">The following options apply to <b>create</b>,
+    <b>create-primary</b>, <b>import</b>, and <b>seal</b>.</p>
+<dl class="Bl-tag">
+  <dt id="password"><a class="permalink" href="#password"><b>--password
+    </b><i>hex</i></a></dt>
+  <dd>Set the new object's authorization value to the bytes encoded by
+      <i>hex</i>. For <b>import</b>, this option is only accepted for PEM input.
+      Use the global <b>-A</b> option to authorize the parent. For <b>seal</b>
+      and <b>load --kernel</b>, the argument also accepts
+      <b>file:</b><i>path.</i></dd>
+  <dt id="policy"><a class="permalink" href="#policy"><b>--policy
+    </b><i>expression</i></a></dt>
+  <dd>Set the object's authorization policy. Repeated plain arguments form a
+      single policy joined by <b>and</b> in command-line order. Each argument is
+      grouped as if enclosed in parentheses. See <b>POLICIES</b>.</dd>
+  <dt id="lock"><a class="permalink" href="#lock"><b>--lock</b></a></dt>
+  <dd>Enable dictionary attack protection for the new object.</dd>
+</dl>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="ALGORITHMS"><a class="permalink" href="#ALGORITHMS">ALGORITHMS</a></h1>
+<p class="Pp">For an RSA or ECC key, specify the key type, size or curve, Name
+    algorithm, and optional scheme. For example, <b>rsa-2048:sha256</b> and
+    <b>ecc-nist-p256:sha256</b> specify restricted storage keys. Append
+    <b>:null</b> for an unrestricted signing and decryption key, or specify a
+    scheme such as <b>:rsassa</b> for RSA or <b>:ecdsa</b> for ECC.</p>
+<p class="Pp">Keyed hash templates include <b>keyedhash-hmac:sha256</b>,
+    <b>keyedhash-xor:sha256</b>, and <b>keyedhash-null:sha256</b>.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="POLICIES"><a class="permalink" href="#POLICIES">POLICIES</a></h1>
+<p class="Pp">Quote expressions to protect parentheses from the shell. Use
+    <b>and</b> for consecutive requirements and <b>or</b> for two to eight
+    alternative PCR branches. Put shared requirements after the parenthesized
+    alternatives.</p>
+<p class="Pp">A cached policy can contain up to 24 replay commands, counting one
+    PolicyOR per PCR alternative. The entire record, including the saved context
+    and public areas, must fit in 16 KiB.</p>
+<dl class="Bl-tag">
+  <dt id="pcr(sha256:7,11)"><a class="permalink" href="#pcr(sha256:7,11)"><b>pcr(sha256:7,11)</b></a></dt>
+  <dd>Require PCRs 7 and 11 in the SHA-256 bank to match their values at
+      creation. Use <b>pcr(sha256:7+sha384:11)</b> for one assertion spanning
+      two banks. Append a colon and a hexadecimal digest before the closing
+      parenthesis to specify the expected state explicitly. Compute that digest
+      over the concatenated binary PCR values in selection order using the
+      object's Name algorithm.</dd>
+  <dt id="cc(unseal)"><a class="permalink" href="#cc(unseal)"><b>cc(unseal)</b></a></dt>
+  <dd>Restrict authorization to TPM2_Unseal. Use lowercase command names with
+      underscores removed, as in <b>cc(pcrread)</b>.</dd>
+  <dt id="secret(80000000)"><a class="permalink" href="#secret(80000000)"><b>secret(80000000)</b></a></dt>
+  <dd>Require authorization of the object identified by handle 80000000.</dd>
+  <dt id="authvalue()"><a class="permalink" href="#authvalue()"><b>authvalue()</b></a></dt>
+  <dd>Require proof of the object's authorization value. For <b>seal</b>, supply
+      a nonempty password and place this assertion last, outside any
+      alternatives. This emits PolicyAuthValue and disables password-only
+      access. By default a hexadecimal password provides an alternative to the
+      policy.</dd>
+</dl>
+<section class="Ss">
+<h2 class="Ss" id="Signed_branches"><a class="permalink" href="#Signed_branches">Signed
+  branches</a></h2>
+<p class="Pp">The <b>seal</b>, <b>create</b>, and <b>create-primary</b> commands
+    accept signed alternatives in the form <b>--policy
+    </b><i>hash</i><b>:</b><i>key.pem</i><b>:</b><i>expression</i><b>.</b> Each
+    occurrence signs one branch. Specify all signed branches first, using the
+    same RSA or EC private key and signer Name hash. The signer hash and the
+    object's Name algorithm are independent. Use a key path without colons.</p>
+<p class="Pp">A signed expression may combine PCR assertions and at most one
+    <b>cc()</b> assertion with <b>and</b>. Each following plain expression
+    contributes to a common suffix of <b>pcr()</b>, <b>cc()</b>, or
+    <b>authvalue()</b> assertions.</p>
+<p class="Pp">The main policy starts with PolicyAuthorize and a null signature.
+    Each authPolicy entry ends with a signature from the same key and the same
+    policyRef. <b>tpm2sh</b> uses an empty policyRef when signing. The TPM
+    verifies the signature over the approved policy digest and policyRef. The
+    first matching branch authorizes execution of the common suffix.</p>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="KERNEL_TRUSTED_KEYS"><a class="permalink" href="#KERNEL_TRUSTED_KEYS">KERNEL
+  TRUSTED KEYS</a></h1>
+<p class="Pp"><b>load --kernel</b> checks the embedded policy and its digest
+    before passing the sealed object to the kernel. The kernel must support the
+    policy commands in the file. The command limit in <b>POLICIES</b> counts the
+    main policy and all authPolicy entries for kernel keys. The DER-encoded
+    TPMKey, including those entries, must fit in 2048 bytes. The policy digest
+    uses the object's Name algorithm (SHA-1, SHA-256, SHA-384, or SHA-512).</p>
+<p class="Pp">For fixed alternatives, the main policy starts with PolicyOR. Each
+    of its two to eight digests must match the corresponding authPolicy entry,
+    which contains PCR or counter/timer assertions. Place common authorization
+    and locality requirements after PolicyOR. Regenerate files with inline
+    PolicyRestart branches. Signed entries may contain PCR, counter/timer, and
+    command code assertions before their final PolicyAuthorize.</p>
+<section class="Ss">
+<h2 class="Ss" id="Passwords"><a class="permalink" href="#Passwords">Passwords</a></h2>
+<p class="Pp"><b>load --kernel</b> accepts the sealed object's authorization
+    value via <b>--password</b> and passes it to the kernel as <b>blobauth</b>.
+    After stripping trailing zero bytes, <b>tpm2sh</b> encodes a 20-byte value
+    as 40 hexadecimal digits. Other values must consist of at most 64 printable
+    ASCII characters excluding spaces. The kernel reserves length 40 for
+    hexadecimal input. Older kernels limit the authorization value to 20 bytes.
+    Use PolicyAuthValue for embedded authorization.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Password_files"><a class="permalink" href="#Password_files">Password
+  files</a></h2>
+<p class="Pp"><b>seal</b> and <b>load --kernel</b> accept <b>--password
+    file:</b><i>path</i><b>.</b> The file holds 1 to 64 printable ASCII
+    characters excluding spaces and length 40. One final LF or CRLF is ignored.
+    Terminal input is rejected. The password must fit the object's Name digest
+    (32 bytes for SHA-256). When combining a password file with a policy, end
+    the policy with <b>authvalue()</b>.</p>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXIT_STATUS"><a class="permalink" href="#EXIT_STATUS">EXIT
+  STATUS</a></h1>
+<dl class="Bl-tag">
+  <dt><b>0</b></dt>
+  <dd>Success.</dd>
+  <dt><b>1</b></dt>
+  <dd>The command failed.</dd>
+  <dt><b>2</b></dt>
+  <dd>Missing command or invalid command arguments.</dd>
+  <dt><b>130</b></dt>
+  <dd>Interrupted by SIGINT, SIGTERM or SIGHUP. <b>serve</b> exits with status 0
+      when a signal stops it.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="ENVIRONMENT"><a class="permalink" href="#ENVIRONMENT">ENVIRONMENT</a></h1>
+<p class="Pp"><b>selftest</b>, <b>serve</b>, and other commands that do not open
+    a client TPM ignore <b>TPM2SH_AUTH</b>, <b>TPM2SH_DEVICE</b>, and
+    <b>TPM2SH_VTPM</b>.</p>
+<dl class="Bl-tag">
+  <dt id="TPM2SH_AUTH"><a class="permalink" href="#TPM2SH_AUTH"><b>TPM2SH_AUTH</b></a></dt>
+  <dd>One authorization entry in the format accepted by <b>-A</b>. Command-line
+      entries override entries for the same handle.</dd>
+  <dt id="TPM2SH_CA"><a class="permalink" href="#TPM2SH_CA"><b>TPM2SH_CA</b></a></dt>
+  <dd>CA directory for <b>challenge</b> unless overridden by <b>--ca</b>.</dd>
+  <dt id="TPM2SH_DEVICE"><a class="permalink" href="#TPM2SH_DEVICE"><b>TPM2SH_DEVICE</b></a></dt>
+  <dd>TPM character device path on Unix. Ignored if empty or if <b>--device</b>
+      is set.</dd>
+  <dt id="TPM2SH_VTPM"><a class="permalink" href="#TPM2SH_VTPM"><b>TPM2SH_VTPM</b></a></dt>
+  <dd>Default context directory. Ignored if empty or if <b>--vtpm</b> is
+    set.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="FILES"><a class="permalink" href="#FILES">FILES</a></h1>
+<dl class="Bl-tag">
+  <dt><i>/dev/tpmrm0</i></dt>
+  <dd>Default Linux TPM resource manager device.</dd>
+  <dt id="directory"><a class="permalink" href="#directory"><i>directory</i><b>/tpm.state</b></a></dt>
+  <dd>Persistent state for <b>serve</b>. Deleting this file changes the TPM
+      identity on the next launch. Stop the server before making a backup.</dd>
+  <dt id="directory~2"><a class="permalink" href="#directory~2"><i>directory</i><b>/</b><i>handle</i><b>.bin</b></a></dt>
+  <dd>Cached object context and policy for the eight-digit hexadecimal virtual
+      handle. A guest's context cache is separate from the host's TPM
+    state.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="NOTES"><a class="permalink" href="#NOTES">NOTES</a></h1>
+<p class="Pp">An unbound HMAC session authenticates commands and responses but
+    leaves parameters in cleartext, including activation secrets and unsealed
+    data. Only <b>random --bind</b> encrypts response parameters. Unsalted
+    sessions permit offline guessing of weak passwords.</p>
+<p class="Pp">Other processes may have access to command arguments and
+    environment variables. Restrict access to password files, signing keys,
+    secrets and unsealed data. On Windows, use a volume that supports persistent
+    ACLs, such as NTFS, for <b>challenge --state</b>, <b>enroll -O</b>,
+    <b>activate -O</b>, <b>random -O</b>, and <b>unseal -O</b>.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
+<section class="Ss">
+<h2 class="Ss" id="Enroll_an_attestation_key_and_capture_a_baseline"><a class="permalink" href="#Enroll_an_attestation_key_and_capture_a_baseline">Enroll
+  an attestation key and capture a baseline</a></h2>
+<p class="Pp"><b>Client:</b> Keep ak.tpm and the private cache on the client.
+    This example assumes empty hierarchy authorization. Run these commands
+    during a trusted boot, then send the verifier enrollment.pem and, over an
+    authenticated channel, baseline.txt.</p>
+<pre>export TPM2SH_VTPM=./cache
+ek=$(tpm2sh create-primary --ek rsa-2048:sha256)
+tpm2sh create &quot;$ek&quot; ecc-nist-p256:sha256:ecdsa -O ak.tpm \
+    --enrollment enrollment.pem
+ak=$(tpm2sh load &quot;$ek&quot; -I ak.tpm)
+tpm2sh read --pcrs sha256:0,2,7 -O baseline.txt
+</pre>
+<p class="Pp"><b>Verifier:</b> Install independently trusted manufacturer roots
+    in /etc/tpm2sh/ca/roots/. Run the challenge in the SSH account's home
+    directory. Keep pending.bin private and send only challenge.bin to the
+    client.</p>
+<pre>export TPM2SH_CA=/etc/tpm2sh/ca
+tpm2sh challenge enrollment.pem --state pending.bin -O challenge.bin
+</pre>
+<p class="Pp"><b>Client:</b> Reuse the AK handle and cache, and pipe the
+    response to the verifier over SSH. Discard challenge.bin after
+  enrollment.</p>
+<pre>tpm2sh activate &quot;$ak&quot; -I challenge.bin | \
+    ssh verifier 'tpm2sh enroll pending.bin -O enrolled.ak'
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Verify_PCRs_0,_2_and_7"><a class="permalink" href="#Verify_PCRs_0,_2_and_7">Verify
+  PCRs 0, 2 and 7</a></h2>
+<p class="Pp"><b>Verifier:</b> Generate a fresh nonce and have the client set
+    nonce to that value.</p>
+<pre>nonce=$(openssl rand -hex 32)
+</pre>
+<p class="Pp"><b>Linux client:</b> Collect the firmware log and quote from the
+    same boot, then return both files.</p>
+<pre>cp /sys/kernel/security/tpm0/binary_bios_measurements boot.log
+tpm2sh quote &quot;$ak&quot; --nonce &quot;$nonce&quot; --pcrs sha256:0,2,7 -O quote.bin
+</pre>
+<p class="Pp"><b>Verifier:</b> Check the returned files with the original nonce;
+    invalidate it after one use.</p>
+<pre>tpm2sh verify enrolled.ak --nonce &quot;$nonce&quot; --baseline baseline.txt \
+    --event-log boot.log -I quote.bin
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Create_a_Linux_vTPM_proxy_device"><a class="permalink" href="#Create_a_Linux_vTPM_proxy_device">Create
+  a Linux vTPM proxy device</a></h2>
+<pre>tpm2sh serve --state ./proxy-state --vtpm-proxy \
+    packages/tpm2sh/examples/finineon/profile.kdl
+</pre>
+<p class="Pp">If the server prints /dev/tpm1, run <b>tpm2sh -d /dev/tpmrm1 read
+    --pcrs sha256:0</b> in another terminal after the resource manager device
+    appears.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Serve_a_TPM_to_a_QEMU_guest"><a class="permalink" href="#Serve_a_TPM_to_a_QEMU_guest">Serve
+  a TPM to a QEMU guest</a></h2>
+<p class="Pp">From the source tree on the Linux host, start the server in the
+    background and then the guest:</p>
+<p class="Pp"></p>
+<pre>socket=&quot;${XDG_RUNTIME_DIR:?}/guest-tpm.sock&quot;
+tpm2sh serve --state ./guest-state -s &quot;$socket&quot; --daemon \
+    packages/tpm2sh/examples/finineon/profile.kdl
+qemu-system-x86_64 -machine q35 -m 2G \
+    -drive file=guest.qcow2,format=qcow2,if=virtio \
+    -chardev socket,id=chrtpm,path=&quot;$socket&quot; \
+    -tpmdev emulator,id=tpm0,chardev=chrtpm \
+    -device tpm-crb,tpmdev=tpm0
+</pre>
+<p class="Pp">Use <b>tpm-tis</b> instead of <b>tpm-crb</b> for the TIS
+    interface. On an Apple Silicon Mac, choose a socket in a directory created
+    with <b>mkdir -m 700</b> and omit <b>--daemon</b>. Keep the server running
+    in one terminal. In another terminal, use <b>qemu-system-aarch64</b> with
+    <b>-machine virt</b>, <b>-device tpm-tis-device,tpmdev=tpm0</b> and an ARM64
+    guest and firmware. Run <b>tpm2sh read --pcrs sha256:0</b> inside the guest
+    to check the connection. If Linux reports <b>TPM2_SelfTest: TPM error
+    256</b> and starts the TPM manually, add <b>--startup-clear</b> to the
+    server command on the next launch.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Serve_a_local_software_TPM_on_Windows"><a class="permalink" href="#Serve_a_local_software_TPM_on_Windows">Serve
+  a local software TPM on Windows</a></h2>
+<p class="Pp">Run the server in one terminal and read a PCR from another
+    terminal as the same user:</p>
+<pre>tpm2sh serve --state .\virtual-tpm --pipe test-tpm profile.kdl
+tpm2sh --pipe test-tpm read --pcrs sha256:0
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Sign_a_file_with_an_ECDSA_key"><a class="permalink" href="#Sign_a_file_with_an_ECDSA_key">Sign
+  a file with an ECDSA key</a></h2>
+<p class="Pp">Create a signing key and restrict its use to TPM2_Sign:</p>
+<p class="Pp"></p>
+<pre>export TPM2SH_VTPM=./cache
+key=$(tpm2sh create-primary ecc-nist-p256:sha256:ecdsa \
+    --policy 'cc(sign)')
+tpm2sh sign &quot;$key&quot; -I message.bin -O message.sig
+</pre>
+<p class="Pp">Export the public key and verify the signature:</p>
+<p class="Pp"></p>
+<pre>tpm2sh read --public &quot;$key&quot; -O public.pem
+openssl dgst -sha256 -verify public.pem -signature message.sig message.bin
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Seal_three_bytes_under_the_owner_hierarchy"><a class="permalink" href="#Seal_three_bytes_under_the_owner_hierarchy">Seal
+  three bytes under the owner hierarchy</a></h2>
+<p class="Pp">The final command prints <b>aabbcc</b>. The subshell removes the
+    saved context and the key file on exit.</p>
+<p class="Pp"></p>
+<pre>(
+    set -eu
+    dir=$(mktemp -d)
+    trap 'rm -rf -- &quot;$dir&quot;' EXIT
+    export TPM2SH_VTPM=&quot;$dir/cache&quot;
+    auth=$(openssl rand -hex 32)
+    tpm2sh seal owner sha256 --data aabbcc \
+        --password &quot;$auth&quot; -O &quot;$dir/key&quot;
+    handle=$(tpm2sh load owner -I &quot;$dir/key&quot;)
+    tpm2sh -A &quot;$handle:hmac:$auth&quot; unseal &quot;$handle&quot;
+)
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Require_a_PIN_and_boot_measurements"><a class="permalink" href="#Require_a_PIN_and_boot_measurements">Require
+  a PIN and boot measurements</a></h2>
+<p class="Pp">Use a protected PIN file and a kernel with embedded policy
+    support:</p>
+<p class="Pp"></p>
+<pre>tpm2sh seal owner sha256 -I vault.key -O vault.pem \
+    --policy 'pcr(sha256:7,11,15)' --policy 'authvalue()' \
+    --password file:/run/vault.pin --lock
+tpm2sh load owner --kernel vault -I vault.pem \
+    --password file:/run/vault.pin
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Approve_another_PCR_value_offline"><a class="permalink" href="#Approve_another_PCR_value_offline">Approve
+  another PCR value offline</a></h2>
+<p class="Pp">Sign the initial state with the private key in <i>signer.pem</i>.
+    The common suffix restricts both branches to TPM2_Unseal.</p>
+<p class="Pp"></p>
+<pre>tpm2sh seal owner sha384 -I secret.bin -O signed.pem \
+    --policy 'sha256:signer.pem:pcr(sha256:7)' \
+    --policy 'cc(unseal)'
+</pre>
+<p class="Pp">Set <i>digest</i> to the hexadecimal SHA-384 hash of the approved
+    binary PCR 7 value from the SHA-256 bank. On the signing host, append the
+    new branch:</p>
+<p class="Pp"></p>
+<pre>tpm2sh seal owner sha384 --approve signed.pem \
+    --policy &quot;sha256:signer.pem:pcr(sha256:7:$digest)&quot; \
+    -O approved.pem
+</pre>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Use_one_trusted_key_in_two_boot_images"><a class="permalink" href="#Use_one_trusted_key_in_two_boot_images">Use
+  one trusted key in two boot images</a></h2>
+<p class="Pp">At disk unlock in the trusted recovery image, record a SHA-384
+    digest of the binary values of PCRs 7 and 11 in the SHA-256 bank:</p>
+<p class="Pp"></p>
+<pre>bank=/sys/class/tpm/tpm0/pcr-sha256
+cat &quot;$bank/7&quot; &quot;$bank/11&quot; | xxd -r -p | sha384sum &gt; recovery.sum
+</pre>
+<p class="Pp">Transfer <i>recovery.sum</i> on trusted media to the normal image.
+    At the same point in boot, seal the volume key for either set of
+    measurements:</p>
+<p class="Pp"></p>
+<pre>recovery=$(cut -d ' ' -f1 recovery.sum)
+policy=&quot;pcr(sha256:7,11) or pcr(sha256:7,11:$recovery)&quot;
+tpm2sh seal owner sha384 -I volume.key \
+    --policy &quot;$policy&quot; -O dual.pem
+</pre>
+<p class="Pp">Install <i>dual.pem</i> in both images while preserving the
+    measured boot state. Keep the plaintext volume key out of both images. On a
+    kernel with embedded policy and branch support, run this command at disk
+    unlock in either image:</p>
+<p class="Pp"></p>
+<pre>id=$(tpm2sh load owner --kernel volume -I dual.pem)
+</pre>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
+  ALSO</a></h1>
+<p class="Pp"><b>openssl</b>(1), <b>qemu-system-x86_64</b>(1),
+    <b>sha384sum</b>(1), <b>tpm2cd</b>(1), <b>xxd</b>(1), <b>add_key</b>(2),
+    <b>keyrings</b>(7), <b>unix</b>(7)</p>
+</section>
+</div>
+<table class="foot">
+  <tr>
+    <td class="foot-date">2026-12-26</td>
+    <td class="foot-os">tpm2sh 1.9.15</td>
+  </tr>
+</table>
+
+  <footer>
+    <a href="https://github.com/puavo-org/tpm2-library/blob/main/packages/tpm2sh/man/man1/tpm2sh.1">Manual source</a>
+    · <a href="https://github.com/puavo-org/tpm2-library/blob/main/packages/tpm2sh/LICENSE">License</a>
+  </footer>
+</article>
+</main>
+  <footer class="site-footer">
+    <a href="https://github.com/puavo-org/tpm2-library#license">Project licensing</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rust tools and libraries for the Trusted Platform Module (TPM) 2.0.">
+  <title>tpm2cd(1)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">TCG TPM</a>
+    <nav aria-label="Site">
+      <a href="index.html#tools">Tools</a>
+      <a href="index.html#libraries">Libraries</a>
+      <a href="https://github.com/puavo-org/tpm2-library">Source</a>
+      <a href="https://github.com/puavo-org/tpm2-library/releases">Releases</a>
+    </nav>
+  </header>
+  <main><article class="manual-page">
+  <h1>tpm2cd(1)</h1>
+  <table class="head">
+  <tr>
+    <td class="head-ltitle">TPM2CD(1)</td>
+    <td class="head-vol">User Commands</td>
+    <td class="head-rtitle">TPM2CD(1)</td>
+  </tr>
+</table>
+<div class="manual-text">
+<section class="Sh">
+<h1 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
+<p class="Pp">tpm2cd - present TPM-backed OpenPGP subkeys as a virtual
+  smartcard</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2cd</code></td>
+    <td>[<i>options</i>] <i>certificate</i> <b>(-s </b><i>key</i><b> | -e
+      </b><i>key</i><b> | -a </b><i>key</i><b>)...</b></td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2cd</code></td>
+    <td>[<i>options</i>] <i>certificate key</i> [<i>key</i> ...]</td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2cd</code></td>
+    <td>(<b>-h</b> | <b>--help</b> | <b>help</b> | <b>-V</b> |
+      <b>--version</b>)</td>
+  </tr>
+</table>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
+<p class="Pp"><b>tpm2cd</b> runs in the foreground and presents a read-only
+    OpenPGP card to GnuPG through a virtual PC/SC reader (vpcd). Start the
+    reader separately. The daemon connects to it over IPv4 loopback and must be
+    restarted after a disconnect.</p>
+<p class="Pp">Supply one exported public OpenPGP certificate in binary or ASCII
+    armor and one to three loadable TPMKey files in PEM or DER format. The
+    daemon runs <b>gpg --show-keys</b> from <b>PATH</b> without importing the
+    certificate. Each TPMKey must match a version 4 public subkey with exactly
+    one of the signing, encryption or authentication usages. Supply at most one
+    key per slot.</p>
+<p class="Pp">Each key option must match the subkey usage in the certificate.
+    The daemon checks this before opening the TPM. Alternatively, pass the
+    TPMKey files in any order after the certificate, without key options.</p>
+<p class="Pp">The keys must be unrestricted, use password authorization with
+    dictionary attack protection, and have an ECC storage parent with empty
+    authorization. Use <b>tpm2sh import --loadable --lock</b> on the target TPM;
+    importable transfer files do not work. RSA (2048, 3072 or 4096 bits with
+    exponent 65537) and NIST P-256 are supported, subject to TPM support.
+    Signing and authentication use SHA-256 with RSASSA or ECDSA; decryption uses
+    RSAES or ECDH.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
+<dl class="Bl-tag">
+  <dt id="s,"><a class="permalink" href="#s,"><b>-s, --sign
+    </b><i>key</i></a></dt>
+  <dd>Use this TPMKey file for the signing subkey.</dd>
+  <dt id="e,"><a class="permalink" href="#e,"><b>-e, --encrypt
+    </b><i>key</i></a></dt>
+  <dd>Use this TPMKey file for the encryption subkey in the card's decryption
+      slot.</dd>
+  <dt id="a,"><a class="permalink" href="#a,"><b>-a, --authenticate
+    </b><i>key</i></a></dt>
+  <dd>Use this TPMKey file for the authentication subkey.</dd>
+  <dt id="port"><a class="permalink" href="#port"><b>--port
+    </b><i>port</i></a></dt>
+  <dd>Connect to the experimental vpcd interface at 127.0.0.1 on this TCP port.
+      The default is 35963.</dd>
+  <dt id="d,"><a class="permalink" href="#d,"><b>-d, --device
+    </b><i>device</i></a></dt>
+  <dd>On Unix, open this TPM character device instead of the path in
+      <b>TPM2CD_DEVICE</b>. Linux defaults to <i>/dev/tpmrm0</i>. On other Unix
+      systems, set the option or the environment variable.</dd>
+  <dt id="pipe"><a class="permalink" href="#pipe"><b>--pipe
+    </b><i>name</i></a></dt>
+  <dd>On Windows, connect to a local software TPM named pipe instead of opening
+      a TPM Base Services (TBS) context. Give the pipe name without a path
+      prefix.</dd>
+  <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
+    help</b></a></dt>
+  <dd>Print usage information and exit.</dd>
+  <dt id="V"><a class="permalink" href="#V"><b>-V</b>,<b> --version</b></a></dt>
+  <dd>Print the version and exit.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="ENVIRONMENT"><a class="permalink" href="#ENVIRONMENT">ENVIRONMENT</a></h1>
+<dl class="Bl-tag">
+  <dt id="TPM2CD_DEVICE"><a class="permalink" href="#TPM2CD_DEVICE"><b>TPM2CD_DEVICE</b></a></dt>
+  <dd>TPM character device path on Unix. Ignored if empty or if <b>--device</b>
+      is set.</dd>
+  <dt id="RUST_LOG"><a class="permalink" href="#RUST_LOG"><b>RUST_LOG</b></a></dt>
+  <dd>Log filter. The default level is <b>info</b>.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
+<p class="Pp">With the virtual reader running and GnuPG configured to use it,
+    present the prepared keys:</p>
+<pre>tpm2cd card.pgp -s sign.tpm -e decrypt.tpm -a auth.tpm
+</pre>
+<p class="Pp">In another terminal, import only the public certificate into the
+    GnuPG home that uses the virtual reader, then check the card:</p>
+<pre>gpg --import card.pgp
+gpg --card-status
+</pre>
+<section class="Ss">
+<h2 class="Ss" id="SSH_authentication_on_Linux"><a class="permalink" href="#SSH_authentication_on_Linux">SSH
+  authentication on Linux</a></h2>
+<p class="Pp">With a private virtual reader running, start the daemon with a
+    loadable TPMKey for an authentication-only P-256 subkey and its public
+    certificate:</p>
+<pre>tpm2cd ssh-card.pgp --authenticate auth.tpm
+</pre>
+<p class="Pp">In a separate <b>GNUPGHOME</b>, configured for the virtual reader,
+    import only the public certificate. Verify that the card shows the expected
+    authentication fingerprint with <b>gpg --card-status</b>. Export that subkey
+    with <b>gpg --export-ssh-key</b>. Use the socket from <b>gpgconf --list-dirs
+    agent-ssh-socket</b> as the SSH <b>IdentityAgent</b> and the exported public
+    key as the <b>IdentityFile</b>. Keep the socket private. Revoke access by
+    removing the public key from the server's <i>authorized_keys</i>. See the
+    <a class="Lk" href="https://github.com/puavo-org/tpm2-library/tree/main/packages/tpm2cd#authenticate-to-ssh-on-linux">README</a>
+    for the full example.</p>
+</section>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SECURITY_NOTES"><a class="permalink" href="#SECURITY_NOTES">SECURITY
+  NOTES</a></h1>
+<p class="Pp">The vpcd protocol carries PINs and decrypted data in cleartext.
+    Although the daemon connects over loopback, stock vpcd listens on all IPv4
+    interfaces. Isolate the reader and its clients on shared hosts; the source
+    tree includes a Linux systemd deployment in
+  <i>packages/tpm2cd/systemd/</i>.</p>
+<p class="Pp">Use the same 6 to 32 byte PIN for all slots. The TPM checks it
+    during the private operation. Each signature requires a PIN; decryption and
+    authentication share a PIN for up to 30 seconds. A card reset clears cached
+    PINs. The TPM dictionary attack counter is shared with other
+    lockout-protected keys on the same TPM.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
+  ALSO</a></h1>
+<p class="Pp"><b>gpg</b>(1), <b>scdaemon</b>(1), <b>tpm2sh</b>(1)</p>
+</section>
+</div>
+<table class="foot">
+  <tr>
+    <td class="foot-date">2026-12-26</td>
+    <td class="foot-os">tpm2cd 1.9.15</td>
+  </tr>
+</table>
+
+  <footer>
+    <a href="https://github.com/puavo-org/tpm2-library/blob/main/packages/tpm2cd/man/man1/tpm2cd.1">Manual source</a>
+    · <a href="https://github.com/puavo-org/tpm2-library/blob/main/packages/tpm2cd/LICENSE">License</a>
+  </footer>
+</article>
+</main>
+  <footer class="site-footer">
+    <a href="https://github.com/puavo-org/tpm2-library#license">Project licensing</a>
+  </footer>
+</body>
+</html>
