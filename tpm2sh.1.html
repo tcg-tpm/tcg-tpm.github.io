@@ -3,20 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Rust tools and libraries for the Trusted Platform Module (TPM) 2.0.">
+  
   <title>tpm2sh(1)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="index.html">TCG TPM</a>
-    <nav aria-label="Site">
-      <a href="index.html#tools">Tools</a>
-      <a href="index.html#libraries">Libraries</a>
-      <a href="https://github.com/puavo-org/tpm2-library">Source</a>
-      <a href="https://github.com/puavo-org/tpm2-library/releases">Releases</a>
-    </nav>
-  </header>
+  <a href="index.html">TPM 2.0 Library</a>
   <main><article class="manual-page">
   <h1>tpm2sh(1)</h1>
   <table class="head">
@@ -70,7 +62,10 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
-<p class="Pp">Global options precede the command.</p>
+<p class="Pp">Global options precede the command. <b>selftest</b> and
+    <b>serve</b> reject the global options <b>--vtpm</b>, <b>--auth</b> and the
+    platform's device selector (<b>--device</b> on Linux and macOS or
+    <b>--pipe</b> on Windows).</p>
 <dl class="Bl-tag">
   <dt id="d,"><a class="permalink" href="#d,"><b>-d, --device
     </b><i>device</i></a></dt>
@@ -101,17 +96,16 @@
 <dl class="Bl-tag">
   <dt id="A,"><a class="permalink" href="#A,"><b>-A, --auth
     </b><i>auth</i></a></dt>
-  <dd>Authorize an existing handle. Specify <i>handle</i><b>:</b><i>hex</i> for
-      password authorization or <i>handle</i><b>:hmac:</b><i>hex</i> for an
-      unsalted SHA-256 HMAC session. Both forms take the authorization value in
-      hexadecimal. The HMAC form requires a nonzero value.</dd>
+  <dd>Authorize an existing handle with <i>handle</i><b>:</b><i>hex</i> for a
+      password or <i>handle</i><b>:hmac:</b><i>hex</i> for an unsalted SHA-256
+      HMAC session. Specify the authorization value in hexadecimal. HMAC
+      requires a nonzero value.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
   <dd>Repeat the option for each handle, for example <b>-A owner:abcd -A
-      80000000:hmac:1234</b>. The last entry for a handle takes precedence. An
-      explicit entry selects that authorization method in preference to a cached
-      policy for the handle.</dd>
+      80000000:hmac:1234</b>. The last entry for a handle overrides earlier
+      entries and any cached policy.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
@@ -137,12 +131,12 @@
   <dd>List the algorithms supported by the TPM.</dd>
   <dt id="read"><a class="permalink" href="#read"><b>read [<b>--no-cache</b> |
     <i>handle</i>]</b></a></dt>
-  <dd>Read memory and non-volatile storage. Without a handle, list objects,
-      sessions, and NV indices. Listing NV indices reads only their public
-      metadata, not their contents. With an object handle, show its properties.
-      With an NV index, print its contents in hexadecimal or, for an X.509
-      certificate, in PEM format. When listing transient objects,
-      <b>--no-cache</b> selects physical handles.</dd>
+  <dd>Without a handle, list objects, sessions and non-volatile (NV) indices.
+      The listing includes NV metadata but not the contents of NV indices. With
+      an object handle, show its properties. With an NV index, print its
+      contents in hexadecimal or, for an X.509 certificate, in PEM format. When
+      listing transient objects, <b>--no-cache</b> selects physical
+    handles.</dd>
   <dt id="read~2"><a class="permalink" href="#read~2"><b>read --public
     [<b>--der</b>] [<b>-O</b><i> file</i>] <i>handle</i></b></a></dt>
   <dd>Export a transient or persistent RSA or ECC public key as
@@ -150,10 +144,10 @@
     DER.</dd>
   <dt id="read~3"><a class="permalink" href="#read~3"><b>read --pcrs
     <i>selection</i> [<b>-O</b><i> file</i>]</b></a></dt>
-  <dd>Write unsigned PCR values to standard output or a new file in the same
-      format as <b>quote --pcr-values</b>. Use the PCR selection syntax of
-      <b>quote</b>. A change in the PCR update counter between reads aborts the
-      command.</dd>
+  <dd>Write unsigned PCR values to standard output or a new file. Use the PCR
+      selection syntax of <b>quote</b> and the output format of <b>quote
+      --pcr-values</b>. A change in the PCR update counter between reads aborts
+      the command.</dd>
   <dt id="return"><a class="permalink" href="#return"><b>return-code
     </b><i>code</i></a></dt>
   <dd>Decode a TPM return code without opening a TPM. Use decimal or prefix
@@ -324,11 +318,11 @@
   <dd><b>--enrollment</b> implies <b>--ak</b> and writes a new request file for
       <b>challenge</b>: a TSS2 PUBLIC KEY PEM block containing the AK
       TPM2B_PUBLIC, followed by a CERTIFICATE block containing the EK
-      certificate. <i>parent</i> must be a TCG low-range EK whose public key
-      matches the certificate at NV index 01c00002 (RSA) or 01c0000a (ECC). The
-      command checks this before it creates the key. With <b>-O</b>, the request
-      and key must use separate new files. If writing the key fails, the request
-      file may remain.</dd>
+      certificate. Before creating the AK, the command checks that <i>parent</i>
+      is a TCG low-range EK whose public key matches the certificate at NV index
+      01c00002 (RSA) or 01c0000a (ECC). With <b>-O</b>, the request and key must
+      use separate new files. If writing the key fails, the request file may
+      remain.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="import"><a class="permalink" href="#import"><b>import
@@ -410,9 +404,7 @@
   <dt id="unseal"><a class="permalink" href="#unseal"><b>unseal
     </b><i>handle</i></a></dt>
   <dd>Print the unsealed data as hexadecimal digits followed by a newline. With
-      <b>-O</b>, write the original bytes to a new file. On Unix, the creation
-      mode is 0600. On Windows, the file has an owner-only access control list
-      (ACL).</dd>
+      <b>-O</b>, write the original bytes to a new private file.</dd>
 </dl>
 </section>
 <section class="Ss">
@@ -470,9 +462,8 @@
   <dt id="random"><a class="permalink" href="#random"><b>random
     [<b>--bind</b><i> hierarchy</i>] <i>count</i></b></a></dt>
   <dd>Read 1 to 65535 bytes from the TPM and print them in hexadecimal. With
-      <b>-O</b>, write binary data to a new file. On Linux the mode is 0600,
-      subject to the umask. On Windows the file has an owner-only ACL. For
-      example, in PowerShell from the extracted directory, run:
+      <b>-O</b>, write binary data to a new private file. For example, in
+      PowerShell from the extracted directory, run:
     <pre>.\tpm2sh.exe random 32 -O seed.bin
     </pre>
   </dd>
@@ -498,14 +489,10 @@
       <b>--steps</b> sets the number of steps per case (default: 16). Both
       counts must be positive. To replay a run, pass its seed in decimal or
       <b>0x</b>-prefixed hexadecimal to <b>--seed</b>. The seed is random if
-      omitted. Rejects the global options <b>--device</b>, <b>--vtpm</b>, and
-      <b>--auth</b>.</dd>
+      omitted.</dd>
   <dt id="serve"><a class="permalink" href="#serve"><b>serve</b></a></dt>
   <dd>Run the software TPM on Linux, macOS, or Windows without opening a host
-      TPM. Choose one endpoint supported by the host; see <b>SYNOPSIS</b>.
-      Rejects the global options <b>--vtpm</b>, <b>--auth</b>, and the
-      platform's device selector: <b>--device</b> on Linux and macOS or
-      <b>--pipe</b> on Windows.</dd>
+      TPM. Choose one endpoint supported by the host; see <b>SYNOPSIS</b>.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
@@ -657,11 +644,10 @@
       UTF-8 on standard input, <b>import</b>, <b>load</b>, <b>pcr-event</b>, and
       <b>seal</b> strip leading and trailing whitespace. Binary OpenPGP input to
       <b>import</b> is not trimmed. For other inputs, use a file to preserve
-      every byte. The input limits are 256 bytes for <b>seal</b>, 1024 bytes for
-      <b>pcr-event</b>, and 64 KiB per private key, signing key or TPMKey file.
-      The same 64 KiB limit applies to TPMKey output. For commands that trim
-      standard input, the shell accepts up to two extra bytes before trimming to
-      allow a final CRLF.</dd>
+      every byte. Limits: 256 bytes for <b>seal</b>, 1024 bytes for
+      <b>pcr-event</b>, and 64 KiB per private key, signing key or TPMKey file,
+      including TPMKey output. Commands that trim standard input allow two extra
+      bytes for a final CRLF.</dd>
   <dt id="data"><a class="permalink" href="#data"><b>--data
     </b><i>hex</i></a></dt>
   <dd>Supply hexadecimal input to <b>extend</b>, <b>pcr-event</b>, or
@@ -863,9 +849,12 @@
     sessions permit offline guessing of weak passwords.</p>
 <p class="Pp">Other processes may have access to command arguments and
     environment variables. Restrict access to password files, signing keys,
-    secrets and unsealed data. On Windows, use a volume that supports persistent
-    ACLs, such as NTFS, for <b>challenge --state</b>, <b>enroll -O</b>,
-    <b>activate -O</b>, <b>random -O</b>, and <b>unseal -O</b>.</p>
+    secrets and unsealed data.</p>
+<p class="Pp"><b>challenge --state</b>, <b>enroll -O</b>, <b>activate -O</b>,
+    <b>random -O</b>, and <b>unseal -O</b> create private files. On Unix, the
+    creation mode is 0600, subject to the umask. On Windows, the files have
+    owner-only access control lists (ACLs) and require a volume with persistent
+    ACLs, such as NTFS.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
@@ -1064,7 +1053,7 @@ tpm2sh seal owner sha384 -I volume.key \
 <table class="foot">
   <tr>
     <td class="foot-date">2026-12-26</td>
-    <td class="foot-os">tpm2sh 1.9.15</td>
+    <td class="foot-os">tpm2sh 1.9.18</td>
   </tr>
 </table>
 
@@ -1074,8 +1063,5 @@ tpm2sh seal owner sha384 -I volume.key \
   </footer>
 </article>
 </main>
-  <footer class="site-footer">
-    <a href="https://github.com/puavo-org/tpm2-library#license">Project licensing</a>
-  </footer>
 </body>
 </html>
