@@ -62,6 +62,9 @@
     per slot. Before opening the TPM, the daemon checks each key option against
     that usage. Alternatively, omit the key options and pass the TPMKey files in
     any order after the certificate.</p>
+<p class="Pp">The daemon serves OpenPGP only. The experimental FIDO2
+    authenticator is a Rust library API; this command exposes no FIDO2
+    transport.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="KEYS"><a class="permalink" href="#KEYS">KEYS</a></h1>
@@ -137,9 +140,7 @@ reader-port Virtual PCD 00 00
   NOTES</a></h1>
 <p class="Pp">The vpcd protocol carries PINs and decrypted data in cleartext.
     Although the daemon connects over loopback, stock vpcd listens on all IPv4
-    interfaces. Isolate the reader and its clients on shared hosts; the source
-    tree includes a Linux systemd deployment in
-  <i>packages/tpm2cd/systemd/</i>.</p>
+    interfaces. Isolate the reader and its clients on shared hosts.</p>
 <p class="Pp">Use the same 6 to 32 byte PIN for all slots. The TPM checks it
     during the private operation. Each signature requires a PIN; decryption and
     authentication share a PIN for up to 30 seconds. A card reset clears cached
@@ -159,7 +160,7 @@ reader-port Virtual PCD 00 00
 <table class="foot">
   <tr>
     <td class="foot-date">2026-12-28</td>
-    <td class="foot-os">tpm2cd 1.9.19</td>
+    <td class="foot-os">tpm2cd 1.9.20</td>
   </tr>
 </table>
 
