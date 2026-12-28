@@ -62,13 +62,20 @@
     per slot. Before opening the TPM, the daemon checks each key option against
     that usage. Alternatively, omit the key options and pass the TPMKey files in
     any order after the certificate.</p>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="KEYS"><a class="permalink" href="#KEYS">KEYS</a></h1>
 <p class="Pp">The keys must be unrestricted, use password authorization with
     dictionary attack protection, and have an ECC storage parent with empty
     authorization. Use <b>tpm2sh import --loadable --lock</b> on the target TPM;
-    importable transfer files do not work. RSA (2048, 3072 or 4096 bits with
-    exponent 65537) and NIST P-256 are supported, subject to TPM support.
-    Signing and authentication use SHA-256 with RSASSA or ECDSA; decryption uses
-    RSAES or ECDH.</p>
+    importable transfer files do not work. The recorded persistent parent must
+    exist on the target TPM. For a transient or owner handle, the daemon
+    recreates the TCG H-2 P-256 storage primary under the owner hierarchy with
+    empty authorization. The daemon does not create OpenPGP bindings or read
+    secret backups.</p>
+<p class="Pp">RSA (2048, 3072 or 4096 bits with exponent 65537) and NIST P-256
+    are supported, subject to TPM support. Signing and authentication use
+    SHA-256 with RSASSA or ECDSA; decryption uses RSAES or ECDH.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
@@ -114,32 +121,16 @@
 </dl>
 </section>
 <section class="Sh">
-<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
-<p class="Pp">With the virtual reader running, present the prepared keys:</p>
-<pre>tpm2cd card.pgp -s sign.tpm -e decrypt.tpm -a auth.tpm
+<h1 class="Sh" id="READER"><a class="permalink" href="#READER">READER</a></h1>
+<p class="Pp">Import only the public certificate into the GnuPG home that uses
+    the virtual reader. Use a separate home if another reader holds those keys.
+    For the first default virtual slot on Linux, set the following in
+    <i>scdaemon.conf</i>:</p>
+<pre>disable-ccid
+pcsc-shared
+reader-port Virtual PCD 00 00
 </pre>
-<p class="Pp">In another terminal, import only the public certificate into the
-    GnuPG home that uses the virtual reader, then check the card:</p>
-<pre>gpg --import card.pgp
-gpg --card-status
-</pre>
-<section class="Ss">
-<h2 class="Ss" id="SSH_authentication_on_Linux"><a class="permalink" href="#SSH_authentication_on_Linux">SSH
-  authentication on Linux</a></h2>
-<p class="Pp">With a private virtual reader running, present an
-    authentication-only P-256 subkey and its public certificate:</p>
-<pre>tpm2cd ssh-card.pgp --auth auth.tpm
-</pre>
-<p class="Pp">In a separate <b>GNUPGHOME</b> configured for the virtual reader,
-    import only the public certificate. Verify the card's authentication
-    fingerprint with <b>gpg --card-status</b> before exporting that subkey with
-    <b>gpg --export-ssh-key</b>. Use the socket from <b>gpgconf --list-dirs
-    agent-ssh-socket</b> as the SSH <b>IdentityAgent</b> and the exported public
-    key as the <b>IdentityFile</b>. Keep the socket private. Revoke access by
-    removing the public key from the server's <i>authorized_keys</i>. See the
-    <a class="Lk" href="https://github.com/puavo-org/tpm2-library/tree/main/packages/tpm2cd#authenticate-to-ssh-on-linux">README</a>
-    for the full example.</p>
-</section>
+<p class="Pp">Restart scdaemon after changing its configuration.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="SECURITY_NOTES"><a class="permalink" href="#SECURITY_NOTES">SECURITY
@@ -154,6 +145,10 @@ gpg --card-status
     authentication share a PIN for up to 30 seconds. A card reset clears cached
     PINs. The TPM dictionary attack counter is shared with other
     lockout-protected keys on the same TPM.</p>
+<p class="Pp">For SSH authentication, verify the card's authentication
+    fingerprint before exporting the public key. Keep the agent socket private:
+    a separate GnuPG home does not isolate processes running as the same user.
+    Revoke access on the SSH server, not by deleting the local TPMKey.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
@@ -163,8 +158,8 @@ gpg --card-status
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">2026-12-26</td>
-    <td class="foot-os">tpm2cd 1.9.18</td>
+    <td class="foot-date">2026-12-28</td>
+    <td class="foot-os">tpm2cd 1.9.19</td>
   </tr>
 </table>
 

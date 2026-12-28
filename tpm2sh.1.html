@@ -260,7 +260,9 @@
   <dd>[<b>--event-log</b> <i>file</i>] [<b>-I</b> <i>file</i>]
     <br/>
     Without opening a TPM, check the quote signature with the trusted AK record
-      from <b>enroll</b>, then check the quote type, nonce and PCR digest.
+      from <b>enroll</b>, then check the quote type, nonce and PCR digest. Use a
+      fresh verifier nonce for each quote and a baseline recorded during a
+      trusted boot and transferred over an authenticated channel.
       <b>--baseline</b> must list exactly the quoted PCRs in <b>read --pcrs</b>
       format, in any order. Do not use the client's current readings as the
       baseline. Success produces no output.</dd>
@@ -462,11 +464,7 @@
   <dt id="random"><a class="permalink" href="#random"><b>random
     [<b>--bind</b><i> hierarchy</i>] <i>count</i></b></a></dt>
   <dd>Read 1 to 65535 bytes from the TPM and print them in hexadecimal. With
-      <b>-O</b>, write binary data to a new private file. For example, in
-      PowerShell from the extracted directory, run:
-    <pre>.\tpm2sh.exe random 32 -O seed.bin
-    </pre>
-  </dd>
+      <b>-O</b>, write binary data to a new private file.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
@@ -606,10 +604,12 @@
       ActivateCredential. Storage primaries and sealed objects support SHA-1,
       SHA-256, SHA-384 and SHA-512 Names. Quote supports ECDSA on P-256 and
       RSASSA or RSA-PSS on RSA-2048. The signing hash must match the key's
-      SHA-256, SHA-384 or SHA-512 Name algorithm. LoadExternal accepts public
-      P-256 and RSA-2048 signing keys under the owner hierarchy. PolicyAuthorize
-      retains PolicyCommandCode restrictions. A PCR update invalidates an
-      outstanding PCR assertion.</dd>
+      SHA-256, SHA-384 or SHA-512 Name algorithm. When enabled in the profile,
+      Sign supports unrestricted P-256 ECDSA/SHA-256 keys with user
+      authorization under the owner's P-256 SHA-256 storage primary.
+      LoadExternal accepts public P-256 and RSA-2048 signing keys under the
+      owner hierarchy. PolicyAuthorize retains PolicyCommandCode restrictions. A
+      PCR update invalidates an outstanding PCR assertion.</dd>
   <dt></dt>
   <dd>The software TPM supports three unbound HMAC, policy or trial sessions
       using SHA-512, SHA-384, SHA-256 or legacy SHA-1. Guests can salt sessions
@@ -619,15 +619,15 @@
       Unseal. Trial sessions compute policy digests and cannot authorize
       commands. PCRs, hierarchies and storage primaries have empty authorization
       values. ContextSave and ContextLoad support transient primaries, sealed
-      objects, attestation keys and external signing keys. Encrypted,
-      authenticated contexts survive state resume but not Startup(CLEAR) or a
-      new server process. Session contexts, binding, RSA salting and dictionary
-      attack protection are not supported. The software TPM offers three
-      transient and seven persistent slots. Reuse the same directory to retain
-      persistent handles and the owner, endorsement and platform keys across
-      server restarts. Sealed blobs and attestation keys remain usable with the
-      same parent. The null hierarchy, transient handles, sessions and PCRs are
-      volatile. Migration is not supported.</dd>
+      objects, attestation keys and both generated and external signing keys.
+      Encrypted, authenticated contexts survive state resume but not
+      Startup(CLEAR) or a new server process. Session contexts, binding, RSA
+      salting and dictionary attack protection are not supported. The software
+      TPM offers three transient and seven persistent slots. Reuse the same
+      directory to retain persistent handles and the owner, endorsement and
+      platform keys across server restarts. Wrapped child objects remain usable
+      with the same parent. The null hierarchy, transient handles, sessions and
+      PCRs are volatile. Migration is not supported.</dd>
 </dl>
 </section>
 </section>
@@ -857,203 +857,16 @@
     ACLs, such as NTFS.</p>
 </section>
 <section class="Sh">
-<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
-<section class="Ss">
-<h2 class="Ss" id="Enroll_an_attestation_key_and_capture_a_baseline"><a class="permalink" href="#Enroll_an_attestation_key_and_capture_a_baseline">Enroll
-  an attestation key and capture a baseline</a></h2>
-<p class="Pp"><b>Client:</b> Keep ak.tpm and the private cache on the client.
-    This example assumes empty hierarchy authorization. Run these commands
-    during a trusted boot, then send the verifier enrollment.pem and, over an
-    authenticated channel, baseline.txt.</p>
-<pre>export TPM2SH_VTPM=./cache
-ek=$(tpm2sh create-primary --ek rsa-2048:sha256)
-tpm2sh create &quot;$ek&quot; ecc-nist-p256:sha256:ecdsa -O ak.tpm \
-    --enrollment enrollment.pem
-ak=$(tpm2sh load &quot;$ek&quot; -I ak.tpm)
-tpm2sh read --pcrs sha256:0,2,7 -O baseline.txt
-</pre>
-<p class="Pp"><b>Verifier:</b> Install independently trusted manufacturer roots
-    in /etc/tpm2sh/ca/roots/. Run the challenge in the SSH account's home
-    directory. Keep pending.bin private and send only challenge.bin to the
-    client.</p>
-<pre>export TPM2SH_CA=/etc/tpm2sh/ca
-tpm2sh challenge enrollment.pem --state pending.bin -O challenge.bin
-</pre>
-<p class="Pp"><b>Client:</b> Reuse the AK handle and cache, and pipe the
-    response to the verifier over SSH. Discard challenge.bin after
-  enrollment.</p>
-<pre>tpm2sh activate &quot;$ak&quot; -I challenge.bin | \
-    ssh verifier 'tpm2sh enroll pending.bin -O enrolled.ak'
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Verify_PCRs_0,_2_and_7"><a class="permalink" href="#Verify_PCRs_0,_2_and_7">Verify
-  PCRs 0, 2 and 7</a></h2>
-<p class="Pp"><b>Verifier:</b> Generate a fresh nonce and have the client set
-    nonce to that value.</p>
-<pre>nonce=$(openssl rand -hex 32)
-</pre>
-<p class="Pp"><b>Linux client:</b> Collect the firmware log and quote from the
-    same boot, then return both files.</p>
-<pre>cp /sys/kernel/security/tpm0/binary_bios_measurements boot.log
-tpm2sh quote &quot;$ak&quot; --nonce &quot;$nonce&quot; --pcrs sha256:0,2,7 -O quote.bin
-</pre>
-<p class="Pp"><b>Verifier:</b> Check the returned files with the original nonce;
-    invalidate it after one use.</p>
-<pre>tpm2sh verify enrolled.ak --nonce &quot;$nonce&quot; --baseline baseline.txt \
-    --event-log boot.log -I quote.bin
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Create_a_Linux_vTPM_proxy_device"><a class="permalink" href="#Create_a_Linux_vTPM_proxy_device">Create
-  a Linux vTPM proxy device</a></h2>
-<pre>tpm2sh serve --state ./proxy-state --vtpm-proxy \
-    packages/tpm2sh/examples/finineon/profile.kdl
-</pre>
-<p class="Pp">If the server prints /dev/tpm1, run <b>tpm2sh -d /dev/tpmrm1 read
-    --pcrs sha256:0</b> in another terminal after the resource manager device
-    appears.</p>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Serve_a_TPM_to_a_QEMU_guest"><a class="permalink" href="#Serve_a_TPM_to_a_QEMU_guest">Serve
-  a TPM to a QEMU guest</a></h2>
-<p class="Pp">From the source tree on the Linux host, start the server in the
-    background and then the guest:</p>
-<p class="Pp"></p>
-<pre>socket=&quot;${XDG_RUNTIME_DIR:?}/guest-tpm.sock&quot;
-tpm2sh serve --state ./guest-state -s &quot;$socket&quot; --daemon \
-    packages/tpm2sh/examples/finineon/profile.kdl
-qemu-system-x86_64 -machine q35 -m 2G \
-    -drive file=guest.qcow2,format=qcow2,if=virtio \
-    -chardev socket,id=chrtpm,path=&quot;$socket&quot; \
-    -tpmdev emulator,id=tpm0,chardev=chrtpm \
-    -device tpm-crb,tpmdev=tpm0
-</pre>
-<p class="Pp">Use <b>tpm-tis</b> instead of <b>tpm-crb</b> for the TIS
-    interface. On an Apple Silicon Mac, choose a socket in a directory created
-    with <b>mkdir -m 700</b> and omit <b>--daemon</b>. Keep the server running
-    in one terminal. In another terminal, use <b>qemu-system-aarch64</b> with
-    <b>-machine virt</b>, <b>-device tpm-tis-device,tpmdev=tpm0</b> and an ARM64
-    guest and firmware. Run <b>tpm2sh read --pcrs sha256:0</b> inside the guest
-    to check the connection. If Linux reports <b>TPM2_SelfTest: TPM error
-    256</b> and starts the TPM manually, add <b>--startup-clear</b> to the
-    server command on the next launch.</p>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Serve_a_local_software_TPM_on_Windows"><a class="permalink" href="#Serve_a_local_software_TPM_on_Windows">Serve
-  a local software TPM on Windows</a></h2>
-<p class="Pp">Run the server in one terminal and read a PCR from another
-    terminal as the same user:</p>
-<pre>tpm2sh serve --state .\virtual-tpm --pipe test-tpm profile.kdl
-tpm2sh --pipe test-tpm read --pcrs sha256:0
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Sign_a_file_with_an_ECDSA_key"><a class="permalink" href="#Sign_a_file_with_an_ECDSA_key">Sign
-  a file with an ECDSA key</a></h2>
-<p class="Pp">Create a signing key and restrict its use to TPM2_Sign:</p>
-<p class="Pp"></p>
-<pre>export TPM2SH_VTPM=./cache
-key=$(tpm2sh create-primary ecc-nist-p256:sha256:ecdsa \
-    --policy 'cc(sign)')
-tpm2sh sign &quot;$key&quot; -I message.bin -O message.sig
-</pre>
-<p class="Pp">Export the public key and verify the signature:</p>
-<p class="Pp"></p>
-<pre>tpm2sh read --public &quot;$key&quot; -O public.pem
-openssl dgst -sha256 -verify public.pem -signature message.sig message.bin
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Seal_three_bytes_under_the_owner_hierarchy"><a class="permalink" href="#Seal_three_bytes_under_the_owner_hierarchy">Seal
-  three bytes under the owner hierarchy</a></h2>
-<p class="Pp">The final command prints <b>aabbcc</b>. The subshell removes the
-    saved context and the key file on exit.</p>
-<p class="Pp"></p>
-<pre>(
-    set -eu
-    dir=$(mktemp -d)
-    trap 'rm -rf -- &quot;$dir&quot;' EXIT
-    export TPM2SH_VTPM=&quot;$dir/cache&quot;
-    auth=$(openssl rand -hex 32)
-    tpm2sh seal owner sha256 --data aabbcc \
-        --password &quot;$auth&quot; -O &quot;$dir/key&quot;
-    handle=$(tpm2sh load owner -I &quot;$dir/key&quot;)
-    tpm2sh -A &quot;$handle:hmac:$auth&quot; unseal &quot;$handle&quot;
-)
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Require_a_PIN_and_boot_measurements"><a class="permalink" href="#Require_a_PIN_and_boot_measurements">Require
-  a PIN and boot measurements</a></h2>
-<p class="Pp">Use a protected PIN file and a kernel with embedded policy
-    support:</p>
-<p class="Pp"></p>
-<pre>tpm2sh seal owner sha256 -I vault.key -O vault.pem \
-    --policy 'pcr(sha256:7,11,15)' --policy 'authvalue()' \
-    --password file:/run/vault.pin --lock
-tpm2sh load owner --kernel vault -I vault.pem \
-    --password file:/run/vault.pin
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Approve_another_PCR_value_offline"><a class="permalink" href="#Approve_another_PCR_value_offline">Approve
-  another PCR value offline</a></h2>
-<p class="Pp">Sign the initial state with the private key in <i>signer.pem</i>.
-    The common suffix restricts both branches to TPM2_Unseal.</p>
-<p class="Pp"></p>
-<pre>tpm2sh seal owner sha384 -I secret.bin -O signed.pem \
-    --policy 'sha256:signer.pem:pcr(sha256:7)' \
-    --policy 'cc(unseal)'
-</pre>
-<p class="Pp">Set <i>digest</i> to the hexadecimal SHA-384 hash of the approved
-    binary PCR 7 value from the SHA-256 bank. On the signing host, append the
-    new branch:</p>
-<p class="Pp"></p>
-<pre>tpm2sh seal owner sha384 --approve signed.pem \
-    --policy &quot;sha256:signer.pem:pcr(sha256:7:$digest)&quot; \
-    -O approved.pem
-</pre>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Use_one_trusted_key_in_two_boot_images"><a class="permalink" href="#Use_one_trusted_key_in_two_boot_images">Use
-  one trusted key in two boot images</a></h2>
-<p class="Pp">At disk unlock in the trusted recovery image, record a SHA-384
-    digest of the binary values of PCRs 7 and 11 in the SHA-256 bank:</p>
-<p class="Pp"></p>
-<pre>bank=/sys/class/tpm/tpm0/pcr-sha256
-cat &quot;$bank/7&quot; &quot;$bank/11&quot; | xxd -r -p | sha384sum &gt; recovery.sum
-</pre>
-<p class="Pp">Transfer <i>recovery.sum</i> on trusted media to the normal image.
-    At the same point in boot, seal the volume key for either set of
-    measurements:</p>
-<p class="Pp"></p>
-<pre>recovery=$(cut -d ' ' -f1 recovery.sum)
-policy=&quot;pcr(sha256:7,11) or pcr(sha256:7,11:$recovery)&quot;
-tpm2sh seal owner sha384 -I volume.key \
-    --policy &quot;$policy&quot; -O dual.pem
-</pre>
-<p class="Pp">Install <i>dual.pem</i> in both images while preserving the
-    measured boot state. Keep the plaintext volume key out of both images. On a
-    kernel with embedded policy and branch support, run this command at disk
-    unlock in either image:</p>
-<p class="Pp"></p>
-<pre>id=$(tpm2sh load owner --kernel volume -I dual.pem)
-</pre>
-</section>
-</section>
-<section class="Sh">
 <h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
   ALSO</a></h1>
-<p class="Pp"><b>openssl</b>(1), <b>qemu-system-x86_64</b>(1),
-    <b>sha384sum</b>(1), <b>tpm2cd</b>(1), <b>xxd</b>(1), <b>add_key</b>(2),
-    <b>keyrings</b>(7), <b>unix</b>(7)</p>
+<p class="Pp"><b>openssl</b>(1), <b>qemu-system-x86_64</b>(1), <b>tpm2cd</b>(1),
+    <b>add_key</b>(2), <b>keyrings</b>(7), <b>unix</b>(7)</p>
 </section>
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">2026-12-26</td>
-    <td class="foot-os">tpm2sh 1.9.18</td>
+    <td class="foot-date">2026-12-28</td>
+    <td class="foot-os">tpm2sh 1.9.19</td>
   </tr>
 </table>
 
