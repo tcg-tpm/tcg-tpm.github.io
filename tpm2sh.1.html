@@ -306,6 +306,34 @@
       independently trusted roots.</dd>
 </dl>
 <dl class="Bl-tag">
+  <dt id="pin"><a class="permalink" href="#pin"><b>pin [<b>--unblock</b>]
+    <i>parent index</i></b></a></dt>
+  <dd>Define a PIN_FAIL NV index with three attempts for <b>tpm2cd</b>(1). Use a
+      persistent P-256 storage parent and a previously unused NV index. Set a
+      strong TPM owner authorization first and keep it separate from the card
+      and PIN. The command prompts on the controlling terminal for the
+      hexadecimal owner authorization and a new PIN of 8 to 32 printable ASCII
+      characters. The TPM must support PIN_FAIL and salted sessions.</dd>
+</dl>
+<dl class="Bl-tag">
+  <dt></dt>
+  <dd>With <b>--unblock</b>, reset the failure count on an existing compatible
+      index using owner authorization, without changing its PIN. The owner can
+      also replace the index; protect that authorization as carefully as the
+      signing key.</dd>
+  <dt></dt>
+  <dd>To provision an index and import an existing OpenPGP signing subkey from
+      offline storage, set SIGN_FPR to its full fingerprint:
+    <pre>tpm2sh pin 81000001 01500041
+tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
+    --policy 'secret(01500041) and cc(sign)' \
+    -I /media/backup/subkeys.pgp -O sign.tpm 81000001
+    </pre>
+    Use the same index for all slots. For authentication use cc(sign); for
+      encryption use cc(rsadecrypt) with RSA or cc(ecdhzgen) with P-256. Do not
+      set a separate key password for these keys.</dd>
+</dl>
+<dl class="Bl-tag">
   <dt id="create~2"><a class="permalink" href="#create~2"><b>create [<b>--ak</b>
     | <b>--enrollment </b><i>file</i>] <i>parent algorithm</i></b></a></dt>
   <dd>Create a child object under <i>parent</i> and write a PEM-encoded TPMKey
@@ -340,26 +368,28 @@
       private key's type and size, the parent's Name algorithm, and the
       unrestricted scheme <b>:null</b>.</dd>
   <dt></dt>
-  <dd>With the opt-in Cargo feature <b>openpgp</b> (OpenSSL builds only),
-      <b>import</b> also accepts OpenPGP secret-key backups as a single
-      private-key armor block or in binary form (omit <b>--armor</b> when
-      exporting with GnuPG). Give the full 40-digit hexadecimal fingerprint of a
-      v4 signing subkey with <b>--subkey</b>. The backup must contain one
-      certificate with a live, nonrevoked primary and selected subkey. The
-      selected subkey must have a valid signing binding, including a back
-      signature, and its private material must be present. A dummy primary is
-      accepted, but a stub for the selected subkey is not.</dd>
+  <dd>With the default OpenSSL backend, <b>import</b> also accepts OpenPGP
+      secret-key backups as a single private-key armor block or in binary form
+      (omit <b>--armor</b> when exporting with GnuPG). Give the full 40-digit
+      hexadecimal fingerprint of a v4 subkey with <b>--subkey</b>. The backup
+      must contain one certificate. Both the primary and selected subkey must be
+      live and unrevoked. A dummy primary is accepted, but the subkey must
+      contain private material, not a stub. Its binding must be valid for
+      exactly one use: signing, encryption or authentication. Signing also
+      requires a valid back signature.</dd>
   <dt></dt>
   <dd>Supported subkeys are NIST P-256 and RSA-2048, RSA-3072 or RSA-4096 with
-      exponent 65537. The TPM template is unrestricted and sign-only, with
-      SHA-256 and ECDSA or RSASSA. An explicit <i>algorithm</i> must match this
-      template.</dd>
+      exponent 65537. Signing and authentication use ECDSA or RSASSA with
+      SHA-256. Encryption uses ECDH or RSAES. An explicit <i>algorithm</i> must
+      match this template.</dd>
   <dt></dt>
-  <dd>A protected backup prompts for its passphrase on the controlling terminal,
-      not standard input. To set separate authorization for the TPM key, use
-      <b>--prompt-password</b>, which prompts without echo for 1 to 32 bytes.
-      The hexadecimal <b>--password</b> option is not accepted for OpenPGP
-      input.</dd>
+  <dd>For encrypted subkeys only, import reads the backup passphrase from the
+      controlling terminal, not standard input. For keys used by
+      <b>tpm2cd</b>(1), set the card PIN with <b>tpm2sh pin</b> and omit
+      <b>--prompt-password</b>. That option prompts without echo for 1 to 32
+      bytes of separate TPM key authorization, which the daemon rejects. The
+      hexadecimal <b>--password</b> option is not accepted for OpenPGP
+    input.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="seal"><a class="permalink" href="#seal"><b>seal [<b>--data</b><i>
@@ -729,7 +759,10 @@
   <dd>Restrict authorization to TPM2_Unseal. Use lowercase command names with
       underscores removed, as in <b>cc(pcrread)</b>.</dd>
   <dt id="secret(80000000)"><a class="permalink" href="#secret(80000000)"><b>secret(80000000)</b></a></dt>
-  <dd>Require authorization of the object identified by handle 80000000.</dd>
+  <dd>Require authorization of the object identified by handle 80000000. For a
+      written NV index, the policy binds its verified Name, not just the numeric
+      handle. The shell can create such a policy but does not replay NV
+      authorization. Use the card daemon for keys provisioned for it.</dd>
   <dt id="authvalue()"><a class="permalink" href="#authvalue()"><b>authvalue()</b></a></dt>
   <dd>Require proof of the object's authorization value. For <b>seal</b>, supply
       a nonempty password and place this assertion last, outside any
@@ -865,8 +898,8 @@
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">2026-12-28</td>
-    <td class="foot-os">tpm2sh 1.9.20</td>
+    <td class="foot-date">2026-12-30</td>
+    <td class="foot-os">tpm2sh 1.10.0</td>
   </tr>
 </table>
 
