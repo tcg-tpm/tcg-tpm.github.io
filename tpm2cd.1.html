@@ -21,16 +21,23 @@
 <div class="manual-text">
 <section class="Sh">
 <h1 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h1>
-<p class="Pp">tpm2cd - present TPM-backed OpenPGP subkeys as a virtual smart
-    card</p>
+<p class="Pp">tpm2cd - serve a TPM-backed OpenPGP card or experimental FIDO2
+    discovery</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h1>
 <table class="Nm">
   <tr>
     <td><code class="Nm">tpm2cd</code></td>
-    <td>[<i>options</i>] <i>certificate</i> (<b>-s</b> <i>key</i> | <b>-e</b>
-      <i>key</i> | <b>-a</b> <i>key</i>)...</td>
+    <td>[<i>options</i>] [<b>--fido2</b>] <b>--openpgp</b> <i>certificate</i>
+      (<b>-s</b> <i>key</i> | <b>-e</b> <i>key</i> | <b>-a</b>
+      <i>key</i>)...</td>
+  </tr>
+</table>
+<table class="Nm">
+  <tr>
+    <td><code class="Nm">tpm2cd</code></td>
+    <td>[<b>--check</b>] <b>--fido2</b></td>
   </tr>
 </table>
 <table class="Nm">
@@ -43,6 +50,22 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
+<p class="Pp">Select at least one application with <b>--openpgp</b> or
+    <b>--fido2</b>. If both are selected, they run concurrently in the same
+    process. A failure in either application or a reader disconnect stops
+  both.</p>
+<section class="Ss">
+<h2 class="Ss" id="FIDO2_discovery_(Linux_only)"><a class="permalink" href="#FIDO2_discovery_(Linux_only)">FIDO2
+  discovery (Linux only)</a></h2>
+<p class="Pp">Unless <b>--check</b> is specified, the daemon registers a virtual
+    HID device through <i>/dev/uhid</i>. This experimental interface supports
+    only INIT, PING and authenticatorGetInfo. It cannot create or use
+    credentials, handle PINs, serve U2F requests, verify user presence or sign.
+    FIDO2 alone requires neither a TPM nor a reader.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="OpenPGP_card"><a class="permalink" href="#OpenPGP_card">OpenPGP
+  card</a></h2>
 <p class="Pp"><b>tpm2cd</b> presents a read-only OpenPGP card with signing,
     decryption and authentication slots. Specify at least one slot and at most
     one key per slot. Clients can read public keys and card data, verify a PIN
@@ -57,6 +80,7 @@
     requests in the foreground. It loads the requested key for each private-key
     operation and flushes it afterward. It exits when the connection closes and
     does not reconnect.</p>
+</section>
 <section class="Ss">
 <h2 class="Ss" id="Certificate"><a class="permalink" href="#Certificate">Certificate</a></h2>
 <p class="Pp"><i>certificate</i> must contain one public OpenPGP certificate in
@@ -125,6 +149,28 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
+<section class="Ss">
+<h2 class="Ss" id="Application_selection_and_checks"><a class="permalink" href="#Application_selection_and_checks">Application
+  selection and checks</a></h2>
+<dl class="Bl-tag">
+  <dt id="openpgp"><a class="permalink" href="#openpgp"><b>--openpgp
+    </b><i>certificate</i></a></dt>
+  <dd>Serve the OpenPGP card using the specified public certificate. Specify at
+      least one of <b>-s</b>, <b>-e</b> or <b>-a</b>.</dd>
+  <dt id="fido2"><a class="permalink" href="#fido2"><b>--fido2</b></a></dt>
+  <dd>Enable experimental FIDO2 discovery over UHID (Linux only).</dd>
+  <dt id="check"><a class="permalink" href="#check"><b>--check</b></a></dt>
+  <dd>Check the selected applications and exit. For FIDO2, open <i>/dev/uhid</i>
+      for reading and writing without registering a device. For OpenPGP, run the
+      startup checks against the TPM without connecting to a reader. The daemon
+      does not verify the PIN, consume a retry or perform a private-key
+      operation. A blocked PIN alone does not cause failure.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="OpenPGP_options"><a class="permalink" href="#OpenPGP_options">OpenPGP
+  options</a></h2>
+<p class="Pp">The following options require <b>--openpgp</b>.</p>
 <dl class="Bl-tag">
   <dt id="s,"><a class="permalink" href="#s,"><b>-s, --sign
     </b><i>key</i></a></dt>
@@ -140,10 +186,6 @@
   <dd>Use an authentication-only subkey for internal authentication. Like
       signing, this uses RSASSA or ECDSA with SHA-256 and requires
       <b>cc(sign)</b>.</dd>
-  <dt id="check"><a class="permalink" href="#check"><b>--check</b></a></dt>
-  <dd>Exit after the startup checks, without connecting to a reader. This
-      requires a TPM but does not verify the PIN, consume a retry or perform a
-      private-key operation. A blocked PIN alone does not cause failure.</dd>
   <dt id="parent"><a class="permalink" href="#parent"><b>--parent-auth-cmd
     </b><i>command</i></a></dt>
   <dd>Run <i>command</i> once at startup, including with <b>--check</b>, to
@@ -168,7 +210,7 @@
       hexadecimal byte pairs (<b>hex</b>). The decoded value must contain 1 to
       32 bytes and at least one nonzero byte. Invalid output or helper failure
       stops startup. This option requires <b>--parent-auth-cmd</b>.</dd>
-  <dt id="port"><a class="permalink" href="#port"><b>--port
+  <dt id="vpcd"><a class="permalink" href="#vpcd"><b>--vpcd-port
     </b><i>port</i></a></dt>
   <dd>Select the TCP port for the experimental vpcd interface at 127.0.0.1. The
       range is 1 to 65535; the default is 35963. This does not set the reader's
@@ -183,12 +225,19 @@
   <dd>On Windows, connect to a local software TPM named pipe instead of using
       TPM Base Services (TBS). Supply a single pipe name without a path
     prefix.</dd>
+</dl>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Help_and_version"><a class="permalink" href="#Help_and_version">Help
+  and version</a></h2>
+<dl class="Bl-tag">
   <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
     help</b></a></dt>
   <dd>Print usage information and exit.</dd>
   <dt id="V"><a class="permalink" href="#V"><b>-V</b>,<b> --version</b></a></dt>
   <dd>Print the version and exit.</dd>
 </dl>
+</section>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="EXIT_STATUS"><a class="permalink" href="#EXIT_STATUS">EXIT
@@ -199,10 +248,10 @@
       stream between reader frames.</dd>
   <dt><b>1</b></dt>
   <dd>Startup or communication failure, including invalid input files, failed
-      TPM checks or a reader connection error.</dd>
+      TPM checks, a UHID error or a reader connection error.</dd>
   <dt><b>2</b></dt>
-  <dd>Invalid command line, including a missing certificate argument or
-    slot.</dd>
+  <dd>Invalid command line, including no selected application or an OpenPGP card
+      without a certificate or slot.</dd>
 </dl>
 <p class="Pp">A failed card request returns a status word to the reader rather
     than setting the process exit status.</p>
@@ -289,14 +338,29 @@ reader-port Virtual PCD 00 00
 <p class="Pp">
   <br/>
 </p>
-<pre>tpm2cd --check card.pgp -s sign.tpm
+<pre>tpm2cd --check --openpgp card.pgp -s sign.tpm
 </pre>
 <br/>
 <p class="Pp">Serve all three slots with an isolated reader already running:</p>
 <p class="Pp">
   <br/>
 </p>
-<pre>tpm2cd card.pgp -s sign.tpm -e decrypt.tpm -a auth.tpm
+<pre>tpm2cd --openpgp card.pgp -s sign.tpm -e decrypt.tpm -a auth.tpm
+</pre>
+<br/>
+<p class="Pp">On Linux, run FIDO2 discovery alone:</p>
+<p class="Pp">
+  <br/>
+</p>
+<pre>tpm2cd --fido2
+</pre>
+<br/>
+<p class="Pp">Run discovery alongside the signing card with an isolated
+  reader:</p>
+<p class="Pp">
+  <br/>
+</p>
+<pre>tpm2cd --fido2 --openpgp card.pgp -s sign.tpm
 </pre>
 <br/>
 </section>
@@ -310,7 +374,7 @@ reader-port Virtual PCD 00 00
 <table class="foot">
   <tr>
     <td class="foot-date">2026-12-31</td>
-    <td class="foot-os">tpm2cd 1.10.2</td>
+    <td class="foot-os">tpm2cd 1.10.3</td>
   </tr>
 </table>
 
