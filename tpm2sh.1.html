@@ -63,8 +63,8 @@
 <section class="Sh">
 <h1 class="Sh" id="OPTIONS"><a class="permalink" href="#OPTIONS">OPTIONS</a></h1>
 <p class="Pp">Global options precede the command. <b>selftest</b> and
-    <b>serve</b> reject the global options <b>--vtpm</b>, <b>--auth</b> and the
-    platform's device selector (<b>--device</b> on Linux and macOS or
+    <b>serve</b> reject the global options <b>--vtpm</b>, <b>--auth-cmd</b> and
+    the platform's device selector (<b>--device</b> on Linux and macOS or
     <b>--pipe</b> on Windows).</p>
 <dl class="Bl-tag">
   <dt id="d,"><a class="permalink" href="#d,"><b>-d, --device
@@ -94,18 +94,23 @@
       replace the <b>.lock</b> file while the cache may be in use.</dd>
 </dl>
 <dl class="Bl-tag">
-  <dt id="A,"><a class="permalink" href="#A,"><b>-A, --auth
-    </b><i>auth</i></a></dt>
-  <dd>Authorize an existing handle with <i>handle</i><b>:</b><i>hex</i> for a
-      password or <i>handle</i><b>:hmac:</b><i>hex</i> for an unsalted SHA-256
-      HMAC session. Specify the authorization value in hexadecimal. HMAC
-      requires a nonzero value.</dd>
+  <dt id="A,"><a class="permalink" href="#A,"><b>-A, --auth-cmd
+    </b><i>source</i></a></dt>
+  <dd>Authorize an existing handle. Use
+      <i>handle</i>[<i>:hmac</i>][<i>:hex</i>]=<i>command</i>. The command
+      supplies a password unless <b>:hmac</b> selects a SHA-256 HMAC session,
+      which requires a nonzero value. The session is unsalted except for
+      <b>pin</b>. Add <b>:hex</b> to decode hexadecimal output. For example:
+      <b>-A 'owner:hmac=pass show tpm/owner'</b>.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
-  <dd>Repeat the option for each handle, for example <b>-A owner:abcd -A
-      80000000:hmac:1234</b>. The last entry for a handle overrides earlier
-      entries and any cached policy.</dd>
+  <dd>Specify at most one <b>--auth-cmd</b> per handle. A hierarchy name and its
+      numeric handle refer to the same target. If a target appears more than
+      once, no authorization command runs. Explicit authorization selects
+      password or HMAC access when the object allows it. If the cached policy
+      requires <b>authvalue()</b>, the command supplies the authorization value
+      for the policy session. See <b>PASSWORD INPUT</b> for command syntax.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
@@ -296,9 +301,9 @@
       template: <b>rsa-2048:sha256</b> (NV index 01c00002) or
       <b>ecc-nist-p256:sha256</b> (NV index 01c0000a). The template uses
       AES-128-CFB and PolicySecret for the endorsement hierarchy. Do not specify
-      <b>--password</b>, <b>--policy</b>, <b>--lock</b> or a different
-      hierarchy. Supply any endorsement hierarchy authorization with <b>-A</b>
-      for handle 4000000b.</dd>
+      password options, <b>--policy</b>, <b>--lock</b> or a different hierarchy.
+      Supply any endorsement hierarchy authorization with <b>-A</b> for handle
+      4000000b.</dd>
   <dt></dt>
   <dd>The command returns a handle only if the generated EK matches the template
       and the public key in the NV certificate. This local comparison does not
@@ -306,32 +311,49 @@
       independently trusted roots.</dd>
 </dl>
 <dl class="Bl-tag">
-  <dt id="pin"><a class="permalink" href="#pin"><b>pin [<b>--unblock</b>]
-    <i>parent index</i></b></a></dt>
-  <dd>Define a PIN_FAIL NV index with three attempts for <b>tpm2cd</b>(1). Use a
-      persistent P-256 storage parent and a previously unused NV index. Set a
-      strong TPM owner authorization first and keep it separate from the card
-      and PIN. The command prompts on the controlling terminal for the
-      hexadecimal owner authorization and a new PIN of 8 to 32 printable ASCII
-      characters. The TPM must support PIN_FAIL and salted sessions.</dd>
+  <dt id="pin"><a class="permalink" href="#pin"><b>pin [<b>--status</b> |
+    <b>--unblock</b>] <i>parent index</i></b></a></dt>
+  <dd>By default, define a PIN_FAIL NV index with three attempts for
+      <b>tpm2cd</b>(1). Use a persistent P-256 storage parent and a previously
+      unused NV index. Set a strong TPM owner authorization first and keep it
+      separate from the card and PIN. The TPM must support PIN_FAIL and salted
+      sessions.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
-  <dd>With <b>--unblock</b>, reset the failure count on an existing compatible
-      index using owner authorization, without changing its PIN. The owner can
-      also replace the index; protect that authorization as carefully as the
-      signing key.</dd>
+  <dd>The parent must use SHA-256 as its Name algorithm, AES-128-CFB for
+      wrapping and TPM_ALG_NULL for both the ECC scheme and the KDF. The
+      required attributes are <b>fixedTPM</b>, <b>fixedParent</b>,
+      <b>sensitiveDataOrigin</b>, <b>restricted</b>, <b>decrypt</b> and
+      <b>userWithAuth</b>. To create a compatible parent, use
+      <b>create-primary</b> with the <b>ecc-nist-p256:sha256</b> storage
+      template, then make the key persistent with <b>evict</b>.</dd>
   <dt></dt>
-  <dd>To provision an index and import an existing OpenPGP signing subkey from
-      offline storage, set SIGN_FPR to its full fingerprint:
-    <pre>tpm2sh pin 81000001 01500041
-tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
-    --policy 'secret(01500041) and cc(sign)' \
-    -I /media/backup/subkeys.pgp -O sign.tpm 81000001
-    </pre>
-    Use the same index for all slots. For authentication use cc(sign); for
-      encryption use cc(rsadecrypt) with RSA or cc(ecdhzgen) with P-256. Do not
-      set a separate key password for these keys.</dd>
+  <dd>For provisioning and unblocking, enter the owner authorization in
+      hexadecimal at the terminal or specify <b>--auth-cmd
+      owner:hmac=</b><i>command</i> before <b>pin</b>. Use <b>owner:hmac:hex</b>
+      for hexadecimal output. The command runs once after the parent and index
+      checks. If it fails, the operation stops without prompting. Both methods
+      use a salted HMAC session. <b>pin</b> rejects other authorization sources,
+      including <b>TPM2SH_AUTH</b>.</dd>
+  <dt></dt>
+  <dd>When provisioning, enter and confirm a new PIN of 8 to 32 printable ASCII
+      characters on the controlling terminal.</dd>
+  <dt></dt>
+  <dd>With <b>--status</b>, show how many attempts remain and whether the PIN is
+      blocked. This query rejects <b>--auth-cmd</b>, does not prompt and does
+      not change the counter. A successful query exits with status 0 even if the
+      PIN is blocked.</dd>
+  <dt></dt>
+  <dd>With <b>--unblock</b>, use owner authorization to restore three attempts
+      without changing the PIN. If provisioning stopped after defining the index
+      but before initializing the retry counter, <b>--unblock</b> initializes
+      the counter only if the NV public area matches the expected unwritten PIN
+      index template. The original PIN is still required to use the card. The
+      owner can also replace the index.</dd>
+  <dt></dt>
+  <dd>All card slots share one index. See <b>tpm2cd</b>(1) for the policy
+      required by each slot.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="create~2"><a class="permalink" href="#create~2"><b>create [<b>--ak</b>
@@ -368,28 +390,27 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
       private key's type and size, the parent's Name algorithm, and the
       unrestricted scheme <b>:null</b>.</dd>
   <dt></dt>
-  <dd>With the default OpenSSL backend, <b>import</b> also accepts OpenPGP
-      secret-key backups as a single private-key armor block or in binary form
-      (omit <b>--armor</b> when exporting with GnuPG). Give the full 40-digit
-      hexadecimal fingerprint of a v4 subkey with <b>--subkey</b>. The backup
-      must contain one certificate. Both the primary and selected subkey must be
-      live and unrevoked. A dummy primary is accepted, but the subkey must
-      contain private material, not a stub. Its binding must be valid for
-      exactly one use: signing, encryption or authentication. Signing also
-      requires a valid back signature.</dd>
+  <dd>With the default OpenSSL backend, <b>import</b> also accepts an OpenPGP
+      secret-key backup in binary form or as a single ASCII-armored private-key
+      block. Use <b>--subkey</b> with the full 40-digit hexadecimal fingerprint
+      of a version 4 subkey. The backup must contain one certificate. Both the
+      primary key and the selected subkey must be live and unrevoked. A dummy
+      primary is accepted. The selected subkey must contain private key material
+      and have a valid binding for exactly one use: signing, encryption or
+      authentication. Signing also requires a valid back signature.</dd>
   <dt></dt>
   <dd>Supported subkeys are NIST P-256 and RSA-2048, RSA-3072 or RSA-4096 with
       exponent 65537. Signing and authentication use ECDSA or RSASSA with
       SHA-256. Encryption uses ECDH or RSAES. An explicit <i>algorithm</i> must
       match this template.</dd>
   <dt></dt>
-  <dd>For encrypted subkeys only, import reads the backup passphrase from the
-      controlling terminal, not standard input. For keys used by
-      <b>tpm2cd</b>(1), set the card PIN with <b>tpm2sh pin</b> and omit
-      <b>--prompt-password</b>. That option prompts without echo for 1 to 32
-      bytes of separate TPM key authorization, which the daemon rejects. The
-      hexadecimal <b>--password</b> option is not accepted for OpenPGP
-    input.</dd>
+  <dd>For an encrypted subkey, read the backup passphrase from the controlling
+      terminal or use <b>--passphrase-cmd </b><i>command</i><b>.</b> The backup
+      passphrase is independent of the new object's password.</dd>
+  <dt></dt>
+  <dd>For card keys, use <b>--loadable</b> and <b>--lock</b> with the slot
+      policy specified in <b>tpm2cd</b>(1). This policy requires no separate
+      object password.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="seal"><a class="permalink" href="#seal"><b>seal [<b>--data</b><i>
@@ -412,7 +433,7 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
       <b>--vtpm</b> to retain the embedded policy for replay in a later
       invocation.</dd>
   <dt id="load~2"><a class="permalink" href="#load~2"><b>load <i>parent</i><b>
-    --kernel </b><i>name</i> [<b>--password</b><i> value</i>]</b></a></dt>
+    --kernel </b><i>name</i></b></a></dt>
   <dd>On Linux, add sealed data to the caller's user keyring as a trusted key
       named <i>name</i>. Print the key serial number. The parent must be a
       persistent handle or a hierarchy. See <b>KERNEL TRUSTED KEYS</b>.</dd>
@@ -702,23 +723,31 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
     </b><i>text</i></a></dt>
   <dd>Store a description in the TPMKey file written by <b>create</b>,
       <b>import</b>, or <b>seal</b>.</dd>
-  <dt id="prompt"><a class="permalink" href="#prompt"><b>--prompt-password</b></a></dt>
-  <dd>Prompt separately for a new TPM key authorization; see <b>import</b>.</dd>
 </dl>
 <section class="Ss">
 <h2 class="Ss" id="Object_creation"><a class="permalink" href="#Object_creation">Object
   creation</a></h2>
 <p class="Pp">The following options apply to <b>create</b>,
     <b>create-primary</b>, <b>import</b>, and <b>seal</b>.</p>
+<p class="Pp">By default, an object without a policy requires a password.
+    Authorize the parent separately with <b>-A</b>.</p>
 <dl class="Bl-tag">
-  <dt id="password"><a class="permalink" href="#password"><b>--password
-    </b><i>hex</i></a></dt>
-  <dd>Set the new object's authorization value to the bytes encoded by
-      <i>hex</i>. For <b>import</b>, this option is only accepted for PEM input.
-      Use the global <b>-A</b> option to authorize the parent. For <b>seal</b>
-      and <b>load --kernel</b>, the argument also accepts
-      <b>file:</b><i>path.</i></dd>
-  <dt id="policy"><a class="permalink" href="#policy"><b>--policy
+  <dt id="no"><a class="permalink" href="#no"><b>--no-password</b></a></dt>
+  <dd>Set an empty authorization value. Do not combine with a policy.</dd>
+  <dt id="policy"><a class="permalink" href="#policy"><b>--policy-mode
+    </b><i>mode</i></a></dt>
+  <dd>The default, <b>only</b>, requires the policy. <b>or-password</b> allows
+      either the password or the policy to authorize the object. This mode
+      conflicts with <b>authvalue()</b>.</dd>
+  <dt id="password"><a class="permalink" href="#password"><b>--password-cmd
+    </b><i>command</i></a></dt>
+  <dd>Read the object password from the command's standard output. This option
+      does not enable password authorization.</dd>
+  <dt id="password~2"><a class="permalink" href="#password~2"><b>--password-format
+    </b><i>format</i></a></dt>
+  <dd>The default is <b>text</b>. Use <b>hex</b> to supply binary values,
+      including embedded line breaks.</dd>
+  <dt id="policy~2"><a class="permalink" href="#policy~2"><b>--policy
     </b><i>expression</i></a></dt>
   <dd>Set the object's authorization policy. Repeated plain arguments form a
       single policy joined by <b>and</b> in command-line order. Each argument is
@@ -760,15 +789,14 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
       underscores removed, as in <b>cc(pcrread)</b>.</dd>
   <dt id="secret(80000000)"><a class="permalink" href="#secret(80000000)"><b>secret(80000000)</b></a></dt>
   <dd>Require authorization of the object identified by handle 80000000. For a
-      written NV index, the policy binds its verified Name, not just the numeric
-      handle. The shell can create such a policy but does not replay NV
-      authorization. Use the card daemon for keys provisioned for it.</dd>
+      written NV index, the policy binds the verified Name of the index.
+      <b>tpm2sh</b> can create this policy but cannot replay NV authorization.
+      <b>tpm2cd</b>(1) replays the PIN policy for card keys.</dd>
   <dt id="authvalue()"><a class="permalink" href="#authvalue()"><b>authvalue()</b></a></dt>
-  <dd>Require proof of the object's authorization value. For <b>seal</b>, supply
-      a nonempty password and place this assertion last, outside any
-      alternatives. This emits PolicyAuthValue and disables password-only
-      access. By default a hexadecimal password provides an alternative to the
-      policy.</dd>
+  <dd>Require proof of the object's authorization value. Place this assertion
+      last, outside any alternatives. It emits PolicyAuthValue and disables
+      password-only access. Supply the password with <b>--auth-cmd</b> when
+      using the cached key.</dd>
 </dl>
 <section class="Ss">
 <h2 class="Ss" id="Signed_branches"><a class="permalink" href="#Signed_branches">Signed
@@ -791,6 +819,24 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
 </section>
 </section>
 <section class="Sh">
+<h1 class="Sh" id="PASSWORD_INPUT"><a class="permalink" href="#PASSWORD_INPUT">PASSWORD
+  INPUT</a></h1>
+<p class="Pp">When an object requires a password, <b>tpm2sh</b> prompts without
+    echo if standard input is a terminal and asks for confirmation when setting
+    a new password. Otherwise it reads the password from standard input. The
+    password must fit the object's Name digest (32 bytes for SHA-256). Use
+    <b>-I</b> for the payload when supplying a password on standard input. To
+    pipe the payload instead, supply the password with
+  <b>--password-cmd</b>.</p>
+<p class="Pp">Password, passphrase and handle authorization commands run without
+    a shell. They receive no standard input. Use shell quoting to group
+    arguments. Do not put secrets in command arguments. The command must exit
+    successfully. Supply one nonempty line on standard input or command output.
+    An authorization value consisting entirely of zero bytes is invalid. One
+    final LF or CRLF is ignored. A failed command does not cause a prompt or a
+    retry.</p>
+</section>
+<section class="Sh">
 <h1 class="Sh" id="KERNEL_TRUSTED_KEYS"><a class="permalink" href="#KERNEL_TRUSTED_KEYS">KERNEL
   TRUSTED KEYS</a></h1>
 <p class="Pp"><b>load --kernel</b> checks the embedded policy and its digest
@@ -807,23 +853,17 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
     command code assertions before their final PolicyAuthorize.</p>
 <section class="Ss">
 <h2 class="Ss" id="Passwords"><a class="permalink" href="#Passwords">Passwords</a></h2>
-<p class="Pp"><b>load --kernel</b> accepts the sealed object's authorization
-    value via <b>--password</b> and passes it to the kernel as <b>blobauth</b>.
-    After stripping trailing zero bytes, <b>tpm2sh</b> encodes a 20-byte value
-    as 40 hexadecimal digits. Other values must consist of at most 64 printable
-    ASCII characters excluding spaces. The kernel reserves length 40 for
-    hexadecimal input. Older kernels limit the authorization value to 20 bytes.
-    Use PolicyAuthValue for embedded authorization.</p>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="Password_files"><a class="permalink" href="#Password_files">Password
-  files</a></h2>
-<p class="Pp"><b>seal</b> and <b>load --kernel</b> accept <b>--password
-    file:</b><i>path</i><b>.</b> The file holds 1 to 64 printable ASCII
-    characters excluding spaces and length 40. One final LF or CRLF is ignored.
-    Terminal input is rejected. The password must fit the object's Name digest
-    (32 bytes for SHA-256). When combining a password file with a policy, end
-    the policy with <b>authvalue()</b>.</p>
+<p class="Pp"><b>load --kernel</b> reads the password when required and passes
+    it to the kernel as <b>blobauth</b>. After stripping trailing zero bytes,
+    <b>tpm2sh</b> encodes a 20-byte value as 40 hexadecimal digits. Other values
+    must consist of at most 64 printable ASCII characters excluding spaces. The
+    kernel reserves length 40 for hexadecimal input. Older kernels limit the
+    authorization value to 20 bytes. Use PolicyAuthValue for embedded
+    authorization.</p>
+<p class="Pp">Use <b>-I</b> for the TPMKey file. When reading a TPMKey from
+    standard input, specify <b>--password-cmd</b> or <b>--no-password</b>. The
+    latter fails if the key requires a password. <b>--password-format</b> also
+    applies to kernel trusted keys.</p>
 </section>
 </section>
 <section class="Sh">
@@ -848,8 +888,9 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
     <b>TPM2SH_VTPM</b>.</p>
 <dl class="Bl-tag">
   <dt id="TPM2SH_AUTH"><a class="permalink" href="#TPM2SH_AUTH"><b>TPM2SH_AUTH</b></a></dt>
-  <dd>One authorization entry in the format accepted by <b>-A</b>. Command-line
-      entries override entries for the same handle.</dd>
+  <dd>One hexadecimal authorization entry: <i>handle</i><b>:</b><i>hex</i> or
+      <i>handle</i><b>:hmac:</b><i>hex</i><b>.</b> This value is not a command.
+      The <b>--auth-cmd</b> option takes precedence for the same handle.</dd>
   <dt id="TPM2SH_CA"><a class="permalink" href="#TPM2SH_CA"><b>TPM2SH_CA</b></a></dt>
   <dd>CA directory for <b>challenge</b> unless overridden by <b>--ca</b>.</dd>
   <dt id="TPM2SH_DEVICE"><a class="permalink" href="#TPM2SH_DEVICE"><b>TPM2SH_DEVICE</b></a></dt>
@@ -898,8 +939,8 @@ tpm2sh import --loadable --lock --subkey &quot;$SIGN_FPR&quot; \
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">2026-12-30</td>
-    <td class="foot-os">tpm2sh 1.10.0</td>
+    <td class="foot-date">2026-12-31</td>
+    <td class="foot-os">tpm2sh 1.10.1</td>
   </tr>
 </table>
 
