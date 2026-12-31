@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a href="index.html">TPM 2.0 Library</a>
+  <a href="index.html">TCG-TPM Rust crates</a>
   <main><article class="manual-page">
   <h1>tpm2cd(1)</h1>
   <table class="head">
@@ -29,8 +29,8 @@
 <table class="Nm">
   <tr>
     <td><code class="Nm">tpm2cd</code></td>
-    <td>[<i>options</i>] <i>certificate</i> <b>(-s </b><i>key</i><b> | -e
-      </b><i>key</i><b> | -a </b><i>key</i><b>)...</b></td>
+    <td>[<i>options</i>] <i>certificate</i> (<b>-s</b> <i>key</i> | <b>-e</b>
+      <i>key</i> | <b>-a</b> <i>key</i>)...</td>
   </tr>
 </table>
 <table class="Nm">
@@ -43,37 +43,84 @@
 </section>
 <section class="Sh">
 <h1 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h1>
-<p class="Pp"><b>tpm2cd</b> presents a read-only OpenPGP card to clients such as
-    GnuPG. It runs in the foreground, connects to a running virtual PC/SC reader
-    (vpcd) and exits when the connection closes.</p>
-<p class="Pp">The <i>certificate</i> file must contain one public OpenPGP
-    certificate in binary or ASCII armor. The daemon validates the certificate
-    without invoking <b>gpg</b> or reading a GnuPG keyring.</p>
-<p class="Pp">Each <i>key</i> is a loadable TPMKey file in PEM or DER format.
-    Specify at least one of <b>--sign</b>, <b>--encrypt</b> or
-  <b>--auth</b>.</p>
+<p class="Pp"><b>tpm2cd</b> presents a read-only OpenPGP card with signing,
+    decryption and authentication slots. Specify at least one slot and at most
+    one key per slot. Clients can read public keys and card data, verify a PIN
+    and use the keys, but cannot generate keys, change the PIN or write card
+    data.</p>
+<p class="Pp">At startup, <b>tpm2cd</b> checks the certificate, keys and
+    policies before opening the TPM. It then checks the storage parent and PIN
+    index, loads each key, compares its TPM Name with the expected Name and
+    flushes the key.</p>
+<p class="Pp">Unless <b>--check</b> is specified, the daemon connects to a
+    running virtual PC/SC reader (vpcd) over IPv4 loopback and serves card
+    requests in the foreground. It loads the requested key for each private-key
+    operation and flushes it afterward. It exits when the connection closes and
+    does not reconnect.</p>
 <section class="Ss">
-<h2 class="Ss" id="Key_requirements"><a class="permalink" href="#Key_requirements">Key
-  requirements</a></h2>
-<p class="Pp">Each key must match a single-purpose version 4 subkey. Before
-    opening the TPM, the daemon rejects duplicate slots and subkeys whose usage
-    does not match the slot.</p>
-<p class="Pp">All keys must use the same persistent P-256 storage parent with
-    SHA-256 as its Name algorithm and AES-128-CFB for wrapping. The
-    <b>ecc-nist-p256:sha256</b> storage template supplies the required
-    parameters and attributes. For provisioning, see the <b>pin</b> and
-    <b>import</b> commands in <b>tpm2sh</b>(1).</p>
-<p class="Pp">Each SHA-256 policy must require the same initialized PIN_FAIL NV
-    index through PolicySecret, then restrict the command with
-    PolicyCommandCode. The command restriction is <b>cc(sign)</b> for signing
-    and authentication, <b>cc(rsadecrypt)</b> for RSA decryption or
-    <b>cc(ecdhzgen)</b> for ECDH. The daemon rejects subkeys with password
-    authorization, alternate policy branches, unexpected attributes or a
-    mismatched PIN index or policy digest. Changing the policy requires
-    reimporting the original subkey.</p>
-<p class="Pp">The TPM must support the selected key type: RSA (2048, 3072 or
-    4096 bits with exponent 65537) or NIST P-256. Signing and authentication use
-    SHA-256 with RSASSA or ECDSA; decryption uses RSAES or ECDH.</p>
+<h2 class="Ss" id="Certificate"><a class="permalink" href="#Certificate">Certificate</a></h2>
+<p class="Pp"><i>certificate</i> must contain one public OpenPGP certificate in
+    binary form or one ASCII-armored public key block (at most 1 MiB as
+    supplied). The parser accepts at most 256 packets and sets a 16 KiB packet
+    size limit. Secret key packets are not accepted.</p>
+<p class="Pp">The daemon uses Sequoia's standard policy and the system time at
+    startup. The primary key and each selected subkey must be live and neither
+    revoked nor possibly revoked according to the supplied certificate. Each key
+    must match exactly one version 4 subkey by public parameters. The binding
+    must specify a single use matching the slot, not certification or a
+    combination of uses. Signing also requires a valid back signature.</p>
+<p class="Pp">The daemon does not invoke <b>gpg</b>(1), consult a keyring or
+    fetch revocations to validate the certificate. It does not recheck
+    expiration while serving requests. Restart with an updated certificate to
+    apply changes.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Key_files"><a class="permalink" href="#Key_files">Key
+  files</a></h2>
+<p class="Pp">Each <i>key</i> must be a loadable TPMKey file (at most 64 KiB),
+    in PEM format with the label <b>TSS2 PRIVATE KEY</b> or in binary BER or DER
+    format. An importable TPMKey is not sufficient. Use <b>tpm2sh import
+    --loadable --lock</b> with the slot policy and no object password.</p>
+<p class="Pp">The TPM must support the requested algorithms. Supported subkeys
+    are NIST P-256 and general-purpose RSA with a 2048-, 3072- or 4096-bit
+    modulus and exponent 65537. The key scheme may be null or fixed to the
+    slot's scheme. A fixed signing scheme must specify SHA-256.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Storage_parent_and_PIN_index"><a class="permalink" href="#Storage_parent_and_PIN_index">Storage
+  parent and PIN index</a></h2>
+<p class="Pp">All keys must use the same persistent P-256 storage parent, PIN
+    index handle and NV Name. The parent must use SHA-256 for its Name,
+    AES-128-CFB for wrapping and null values for both the ECC scheme and the key
+    derivation function. It must have the <b>fixedTPM</b>, <b>fixedParent</b>,
+    <b>sensitiveDataOrigin</b>, <b>restricted</b>, <b>decrypt</b> and
+    <b>userWithAuth</b> attributes. Create a compatible parent with <b>tpm2sh
+    create-primary ecc-nist-p256:sha256</b> and make it persistent with
+    <b>tpm2sh evict</b>.</p>
+<p class="Pp">The TPM must support salted sessions and have owner authorization
+    set. Use <b>tpm2sh pin</b> to provision a PIN_FAIL NV index with a retry
+    limit of three. The daemon checks the initialized NV public area, Name and
+    counter.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Key_policies"><a class="permalink" href="#Key_policies">Key
+  policies</a></h2>
+<p class="Pp">Each key must use SHA-256 for its Name and a policy consisting of
+    PolicySecret for the PIN index with an empty policy reference, followed by
+    PolicyCommandCode for the slot's TPM command. For example, the signing
+    policy for index 01500041 is:</p>
+<p class="Pp">
+  <br/>
+</p>
+<pre>secret(01500041) and cc(sign)
+</pre>
+<br/>
+<p class="Pp">The daemon recomputes the policy digest and compares it with the
+    key's public area. It rejects alternate policy branches and password
+    authorization. The only permitted object attributes are
+    <b>adminWithPolicy</b> and the slot's usage attribute: <b>signEncrypt</b>
+    for signing or authentication, or <b>decrypt</b> for decryption. Changing
+    the policy requires reimporting the original subkey.</p>
 </section>
 </section>
 <section class="Sh">
@@ -81,52 +128,61 @@
 <dl class="Bl-tag">
   <dt id="s,"><a class="permalink" href="#s,"><b>-s, --sign
     </b><i>key</i></a></dt>
-  <dd>Select the signing subkey.</dd>
+  <dd>Use a signing-only subkey for RSASSA or ECDSA with SHA-256. The command
+      restriction is <b>cc(sign)</b>.</dd>
   <dt id="e,"><a class="permalink" href="#e,"><b>-e, --encrypt
     </b><i>key</i></a></dt>
-  <dd>Assign the encryption subkey to the decryption slot.</dd>
+  <dd>Use an encryption-only subkey for decryption. Either transport or storage
+      encryption usage suffices. Use <b>cc(rsadecrypt)</b> for RSAES or
+      <b>cc(ecdhzgen)</b> for P-256 ECDH.</dd>
   <dt id="a,"><a class="permalink" href="#a,"><b>-a, --auth
     </b><i>key</i></a></dt>
-  <dd>Select the authentication subkey.</dd>
+  <dd>Use an authentication-only subkey for internal authentication. Like
+      signing, this uses RSASSA or ECDSA with SHA-256 and requires
+      <b>cc(sign)</b>.</dd>
+  <dt id="check"><a class="permalink" href="#check"><b>--check</b></a></dt>
+  <dd>Exit after the startup checks, without connecting to a reader. This
+      requires a TPM but does not verify the PIN, consume a retry or perform a
+      private-key operation. A blocked PIN alone does not cause failure.</dd>
   <dt id="parent"><a class="permalink" href="#parent"><b>--parent-auth-cmd
     </b><i>command</i></a></dt>
-  <dd>Run <i>command</i> once at startup to obtain the storage parent password.
-      The daemon keeps the password in memory and uses a salted HMAC session
-      each time it loads a subkey. The card client still supplies the PIN.
-      Without this option, the daemon uses empty parent authorization.</dd>
+  <dd>Run <i>command</i> once at startup, including with <b>--check</b>, to
+      obtain the storage parent password. The default is empty parent
+      authorization. The daemon keeps the password in memory and uses a salted
+      HMAC session for each load. It does not prompt or read the password from
+      standard input. The reader client must still supply the PIN.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt></dt>
-  <dd>Quote arguments as in a POSIX shell. The daemon does not invoke a shell.
-      The command must exit successfully and write one line to standard output.
-      Empty, all-zero or invalid output stops startup. The daemon never prompts
-      for the password or reads it from standard input.</dd>
+  <dd>Use POSIX shell word quoting within <i>command</i>. The daemon does not
+      invoke a shell or expand variables. On Windows, batch files are not
+      allowed. The helper runs without <b>TPM2SH_AUTH</b> and with standard
+      input and standard error redirected to the null device. It must exit
+      successfully and write one line to standard output, optionally terminated
+      by LF or CRLF. Do not put the password in the arguments.</dd>
 </dl>
 <dl class="Bl-tag">
   <dt id="parent~2"><a class="permalink" href="#parent~2"><b>--parent-auth-format
     </b><i>format</i></a></dt>
-  <dd>Interpret the output of <b>--parent-auth-cmd</b> as <b>text</b> (default)
-      or hexadecimal byte pairs (<b>hex</b>). The password may contain up to 32
-      bytes after decoding. This option requires <b>--parent-auth-cmd</b>.</dd>
-  <dt id="check"><a class="permalink" href="#check"><b>--check</b></a></dt>
-  <dd>Run the startup checks and exit without connecting to the reader. Validate
-      the certificate and key policies, check the storage parent and PIN index,
-      and load and flush each key on the TPM. This does not verify the card PIN
-      or perform a private-key operation.</dd>
+  <dd>Interpret the helper output as literal bytes (<b>text</b>, the default) or
+      hexadecimal byte pairs (<b>hex</b>). The decoded value must contain 1 to
+      32 bytes and at least one nonzero byte. Invalid output or helper failure
+      stops startup. This option requires <b>--parent-auth-cmd</b>.</dd>
   <dt id="port"><a class="permalink" href="#port"><b>--port
     </b><i>port</i></a></dt>
-  <dd>Connect to the experimental vpcd interface at 127.0.0.1 on this TCP port
-      (default: 35963).</dd>
+  <dd>Select the TCP port for the experimental vpcd interface at 127.0.0.1. The
+      range is 1 to 65535; the default is 35963. This does not set the reader's
+      listening address or port.</dd>
   <dt id="d,"><a class="permalink" href="#d,"><b>-d, --device
-    </b><i>device</i></a></dt>
-  <dd>On Unix, open this TPM character device instead of the path in
-      <b>TPM2CD_DEVICE</b>. Linux defaults to <i>/dev/tpmrm0</i>. On other Unix
-      systems, set the option or the environment variable.</dd>
+    </b><i>path</i></a></dt>
+  <dd>On Unix, open this TPM character device for reading and writing. This
+      overrides <b>TPM2CD_DEVICE</b>. Linux defaults to <i>/dev/tpmrm0</i>.
+      Other Unix systems require this option or the environment variable.</dd>
   <dt id="pipe"><a class="permalink" href="#pipe"><b>--pipe
     </b><i>name</i></a></dt>
-  <dd>On Windows, connect to a local software TPM named pipe instead of opening
-      a TPM Base Services (TBS) context. Give the pipe name without a path
-      prefix.</dd>
+  <dd>On Windows, connect to a local software TPM named pipe instead of using
+      TPM Base Services (TBS). Supply a single pipe name without a path
+    prefix.</dd>
   <dt id="h"><a class="permalink" href="#h"><b>-h</b>,<b> --help</b>,<b>
     help</b></a></dt>
   <dd>Print usage information and exit.</dd>
@@ -139,77 +195,122 @@
   STATUS</a></h1>
 <dl class="Bl-tag">
   <dt><b>0</b></dt>
-  <dd>Success.</dd>
+  <dd>Successful check, help or version request, orderly shutdown or end of
+      stream between reader frames.</dd>
   <dt><b>1</b></dt>
-  <dd>An operation failed.</dd>
+  <dd>Startup or communication failure, including invalid input files, failed
+      TPM checks or a reader connection error.</dd>
   <dt><b>2</b></dt>
-  <dd>Invalid command-line arguments.</dd>
+  <dd>Invalid command line, including a missing certificate argument or
+    slot.</dd>
 </dl>
+<p class="Pp">A failed card request returns a status word to the reader rather
+    than setting the process exit status.</p>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="ENVIRONMENT"><a class="permalink" href="#ENVIRONMENT">ENVIRONMENT</a></h1>
 <dl class="Bl-tag">
   <dt id="TPM2CD_DEVICE"><a class="permalink" href="#TPM2CD_DEVICE"><b>TPM2CD_DEVICE</b></a></dt>
-  <dd>Default Unix TPM device path. Empty values are ignored.</dd>
+  <dd>Default TPM device path on Unix. An empty value is ignored.</dd>
   <dt id="RUST_LOG"><a class="permalink" href="#RUST_LOG"><b>RUST_LOG</b></a></dt>
-  <dd>Log filter. The default level is <b>info</b>.</dd>
+  <dd>Log filter, default <b>info</b>. At debug level the daemon logs card
+      instruction codes, parameters P1 and P2, and response status words.</dd>
 </dl>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="NOTES"><a class="permalink" href="#NOTES">NOTES</a></h1>
 <section class="Ss">
-<h2 class="Ss" id="GnuPG_reader_selection"><a class="permalink" href="#GnuPG_reader_selection">GnuPG
-  reader selection</a></h2>
-<p class="Pp">For the first default virtual slot on Linux, the
-    <i>scdaemon.conf</i> settings are:</p>
+<h2 class="Ss" id="PIN_verification"><a class="permalink" href="#PIN_verification">PIN
+  verification</a></h2>
+<p class="Pp">The PIN consists of 8 to 32 printable ASCII characters. On VERIFY
+    the TPM checks the PIN. The daemon retains a TPM policy session, not the
+    PIN. Signing has its own verification; decryption and authentication share
+    one. The first corresponding operation consumes the verification even if the
+    operation fails. Unused verification expires after 30 seconds. A new PIN
+    submission or explicit clear discards the corresponding session; card reset
+    or application selection clears both.</p>
+<p class="Pp">Three consecutive failed PIN authorizations block all slots. The
+    TPM stores the counter, so restarting the daemon does not unblock it.
+    Successful verification before lockout resets the failure count. Use
+    <b>tpm2sh pin --status</b> <i>parent index</i> to read the remaining
+    attempts and <b>tpm2sh pin --unblock</b> <i>parent index</i> with owner
+    authorization to restore three attempts without changing the PIN.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="Card_status"><a class="permalink" href="#Card_status">Card
+  status</a></h2>
+<p class="Pp">The card serial number is derived from the three slot
+    fingerprints, using zeros for empty slots. Changing the set of subkeys can
+    change the serial number. Compare full fingerprints to identify keys. The
+    signature counter starts at zero on each daemon start and counts successful
+    signing requests up to 16,777,215. It is not a persistent audit log.</p>
+<p class="Pp">A VERIFY status of <b>63C</b><i>n</i> reports the number of
+    remaining attempts <i>n</i>; a status query can return this word without
+    consuming a retry. <b>6983</b> indicates a blocked PIN. For a private-key
+    request, <b>6982</b> can mean either missing verification or a failed key
+    operation, not necessarily an incorrect PIN.</p>
+</section>
+<section class="Ss">
+<h2 class="Ss" id="GnuPG"><a class="permalink" href="#GnuPG">GnuPG</a></h2>
+<p class="Pp">For the first default virtual slot on Linux, an example
+    <i>scdaemon.conf</i> is:</p>
+<p class="Pp">
+  <br/>
+</p>
 <pre>disable-ccid
 pcsc-shared
 reader-port Virtual PCD 00 00
 </pre>
-<p class="Pp">Changes take effect when scdaemon restarts. GnuPG 2.4.7 caches
-    verification for decryption and SSH authentication beyond the lifetime of
-    the card's policy session.</p>
+<br/>
+<p class="Pp">Use the reader name reported by PC/SC and restart
+    <b>scdaemon</b>(1) after changes. Avoid concurrent clients in shared mode.
+    GnuPG 2.4.7 can remember verification for decryption and SSH authentication
+    after the card has consumed it.</p>
 </section>
-<section class="Ss">
-<h2 class="Ss" id="Reader_security"><a class="permalink" href="#Reader_security">Reader
-  security</a></h2>
+</section>
+<section class="Sh">
+<h1 class="Sh" id="SECURITY"><a class="permalink" href="#SECURITY">SECURITY</a></h1>
 <p class="Pp">The vpcd protocol carries PINs and decrypted data in cleartext.
-    The daemon connects over loopback. Stock vpcd listens on all IPv4
-    interfaces. Isolate the reader and its clients on shared hosts.</p>
+    The loopback connection does not authenticate the reader. Even when the
+    daemon connects to loopback, vpcd may listen on all IPv4 interfaces. Isolate
+    the reader and limit access to its PC/SC socket. A correct PIN does not
+    establish physical presence or confirm what is signed.</p>
+<p class="Pp">Protect the TPM owner authorization separately. The owner can
+    reset or replace the index, and other TPM clients can exhaust the retries.
+    The policy protects the imported copy, not the original backup.</p>
+<p class="Pp">Protect the agent socket. A dedicated GnuPG home does not isolate
+    processes running as the same user. Check the authentication fingerprint
+    before exporting an SSH public key. Revoke access on the SSH server, not by
+    deleting the local TPMKey.</p>
 </section>
-<section class="Ss">
-<h2 class="Ss" id="PIN_verification"><a class="permalink" href="#PIN_verification">PIN
-  verification</a></h2>
-<p class="Pp">The TPM checks the PIN on VERIFY. The first private-key operation
-    consumes the TPM policy session even if the operation fails. An unused
-    session expires after 30 seconds or on card reset, whichever comes first.
-    The daemon does not cache the PIN.</p>
-<p class="Pp">Three consecutive PIN failures block the index for all slots. The
-    lockout persists across restarts. Successful PIN verification clears the
-    failure count before lockout. The TPM owner can reset or replace the index.
-    Protect the owner authorization separately and restrict access to the TPM:
-    other clients can exhaust the retries. The PIN does not establish physical
-    presence or confirm what is signed.</p>
-</section>
-<section class="Ss">
-<h2 class="Ss" id="SSH_authentication"><a class="permalink" href="#SSH_authentication">SSH
-  authentication</a></h2>
-<p class="Pp">Verify the card's authentication fingerprint before exporting the
-    public key. Keep the agent socket private. A separate GnuPG home does not
-    isolate processes running as the same user. Revoke SSH access on the
-  server.</p>
-</section>
+<section class="Sh">
+<h1 class="Sh" id="EXAMPLES"><a class="permalink" href="#EXAMPLES">EXAMPLES</a></h1>
+<p class="Pp">Check a signing key without a reader:</p>
+<p class="Pp">
+  <br/>
+</p>
+<pre>tpm2cd --check card.pgp -s sign.tpm
+</pre>
+<br/>
+<p class="Pp">Serve all three slots with an isolated reader already running:</p>
+<p class="Pp">
+  <br/>
+</p>
+<pre>tpm2cd card.pgp -s sign.tpm -e decrypt.tpm -a auth.tpm
+</pre>
+<br/>
 </section>
 <section class="Sh">
 <h1 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
   ALSO</a></h1>
-<p class="Pp"><b>gpg</b>(1), <b>scdaemon</b>(1), <b>tpm2sh</b>(1)</p>
+<p class="Pp"><b>gpg</b>(1), <b>gpg-agent</b>(1), <b>scdaemon</b>(1),
+    <b>tpm2sh</b>(1)</p>
 </section>
 </div>
 <table class="foot">
   <tr>
     <td class="foot-date">2026-12-31</td>
-    <td class="foot-os">tpm2cd 1.10.1</td>
+    <td class="foot-os">tpm2cd 1.10.2</td>
   </tr>
 </table>
 
