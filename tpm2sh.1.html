@@ -967,6 +967,10 @@
       index, the policy binds the verified Name of the index. <b>tpm2sh</b> can
       create this policy but cannot replay NV authorization. <b>tpm2cd</b>(1)
       replays the PIN policy for card keys.</dd>
+  <dt id="physicalpresence()"><a class="permalink" href="#physicalpresence()"><b>physicalpresence()</b></a></dt>
+  <dd>Require the platform to assert physical presence when the TPM authorizes
+      the operation. This assertion neither prompts the user nor sets the
+      signal.</dd>
   <dt id="authvalue()"><a class="permalink" href="#authvalue()"><b>authvalue()</b></a></dt>
   <dd>Require proof of the object's authorization value. Place this assertion
       last, outside any alternatives. It emits PolicyAuthValue and disables
@@ -1207,8 +1211,8 @@ tpm2sh unseal &quot;$handle&quot;
 </div>
 <table class="foot">
   <tr>
-    <td class="foot-date">2026-12-31</td>
-    <td class="foot-os">tpm2sh 1.10.3</td>
+    <td class="foot-date">2027-01-02</td>
+    <td class="foot-os">tpm2sh 1.10.4</td>
   </tr>
 </table>
 
